@@ -1,0 +1,22 @@
+# Expected profile of the write 20261021-075704-apply-a2-gamemode.pcap frame 14: as apply-p1-retry, plus F12 as macro key (T13) with "a then b", Scroll Lock typing left Ctrl, left Ctrl -> profile 3.
+schema = 1
+name = "p1 game"
+
+[iss]
+leftshift = 2
+leftctrl = 3
+
+[keys]
+T1 = { macro = "ab" }
+T2 = { macro = "m12", repeat = 3 }
+T3 = { launch = "notepad" }
+f12 = { macro = "ab" }
+
+[remap]
+scrolllock = "leftctrl"
+
+[macros.ab]
+events = "+a 150ms -a 1900ms +b 50ms -b"
+
+[macros.m12]
+events = "+1 50ms -1 1000ms +2 50ms -2 0ms"

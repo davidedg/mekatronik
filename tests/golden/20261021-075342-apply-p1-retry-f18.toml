@@ -1,0 +1,17 @@
+# Expected profile of the write 20261021-075342-apply-p1-retry.pcap frame 18: profile 1 set in the vendor software: T1 macro "a then b", T2 "1 and 2" 3 times, T3 launch, left Shift -> profile 2 (the macros are the examples of mekatronik-protocol formats/macro-data.md).
+schema = 1
+name = "p1"
+
+[iss]
+leftshift = 2
+
+[keys]
+T1 = { macro = "ab" }
+T2 = { macro = "m12", repeat = 3 }
+T3 = { launch = "notepad" }
+
+[macros.ab]
+events = "+a 150ms -a 1900ms +b 50ms -b"
+
+[macros.m12]
+events = "+1 50ms -1 1000ms +2 50ms -2 0ms"

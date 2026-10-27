@@ -1,0 +1,6 @@
+# Expected profile of the write 20261021-221116-singlekey-launch.pcap frame 4202: profile 3: T8 types X (single key).
+schema = 1
+name = "p3"
+
+[keys]
+T8 = { key = "x" }

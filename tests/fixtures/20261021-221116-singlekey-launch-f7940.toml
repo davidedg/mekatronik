@@ -1,0 +1,28 @@
+# Profile write of the Windows vendor software, 20261021-221116-singlekey-launch.pcap frame 7940.
+# Extracted from the USB capture: do not edit.
+source = "20261021-221116-singlekey-launch.pcap"
+frame = 7940
+slot = 3
+iss = 0x0000
+blocks = [[0, 5]]
+matrix = """
+1d 1e cc b0 e6 b3 cd ed 06 20 ce b4 b5 cf e4 d0 09 3a 3e d1 e2 d2 d3 d4 28 3b 3f d5 d6 e1 d7 00
+29 0e 13 f1 f2 f3 e0 b7 2c 21 87 e3 b4 8b 8a 88 04 3d 12 c6 c9 91 90 e7 2b 35 40 1c 4d 24 33 53
+16 2d 41 18 2f 25 49 11 07 2e 42 0c 30 26 34 64 1a 2a d8 46 4a 4c 0b 37 08 0f 45 47 48 4b 32 38
+14 0d 43 89 31 27 4e 36 65 0a 52 05 5f 5c 59 39 19 22 54 50 60 5d 5a 62 15 23 55 61 51 5e 5b 63
+17 3c 56 57 85 4f 58 10 1b 1f ec b1 eb e5 b6 b2 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+"""
+index = """
+14 00 69 00 05 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 10 00 00 00 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 11 00 03 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+00 00 00 00 00 00 00 00 00
+"""
+data = "1b fb 1f 0d fd"
+keymap = """
+14 00 00 01 00 02 00 03 00 04 00 05 00 06 00 07 00 08 00 09 00 0a 00 0b 00 d8 01 00 00 00 00 00
+00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+"""
+
+[leftovers]  # Windows bytes the encoder does not reproduce, see the generator
+single_key_tail = ["T8"]

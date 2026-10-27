@@ -1,0 +1,24 @@
+# Expected profile of the write 20261021-213120-gui-features2.pcap frame 15042: T6 set back to default (cleared).
+schema = 1
+name = "features"
+
+[iss]
+leftshift = 2
+leftctrl = 3
+
+[keys]
+T1 = { macro = "ab" }
+T2 = { macro = "m12", repeat = 3 }
+T3 = { launch = "notepad" }
+T4 = { macro = "m12", repeat = "hold" }
+T5 = { macro = "m12", repeat = "toggle" }
+f12 = { macro = "ab" }
+
+[remap]
+scrolllock = "leftctrl"
+
+[macros.ab]
+events = "+a 150ms -a 1900ms +b 50ms -b"
+
+[macros.m12]
+events = "+1 50ms -1 1000ms +2 50ms -2 0ms"

@@ -1,0 +1,7 @@
+# Expected profile of the write 20261021-085116-iss-profile2.pcap frame 36: profile 2: left Shift -> profile 3, left Alt -> profile 1, nothing else.
+schema = 1
+name = "p2"
+
+[iss]
+leftshift = 3
+leftalt = 1

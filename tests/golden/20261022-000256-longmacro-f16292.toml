@@ -1,0 +1,47 @@
+# Expected profile of the write 20261022-000256-longmacro.pcap frame 16292: profile 2: a recorded macro typing 3 x supercalifragilistichespiralidoso, 1234567890, !, then € twice, on T1-T4, a macro typing € twice on T7; left Shift -> profile 3, left Alt -> profile 1.
+schema = 1
+name = "long"
+
+[iss]
+leftshift = 3
+leftalt = 1
+
+[keys]
+T1 = { macro = "lunga" }
+T2 = { macro = "lunga" }
+T3 = { macro = "lunga" }
+T4 = { macro = "lunga" }
+T7 = { macro = "euro" }
+
+# 3 x supercalifragilistichespiralidoso, 1234567890, !, then € twice (AltGr+E, Ctrl+Alt+E)
+[macros.lunga]
+events = """
++s 100ms -s 250ms +u 50ms -u 500ms +p 50ms -p 300ms +e 100ms -e 100ms +r 50ms -r 200ms +c 100ms -c
+400ms +a 50ms -a 200ms +l 50ms -l 150ms +i 50ms -i 350ms +f 50ms -f 150ms +r 50ms -r 0ms +a 50ms -a
+100ms +g 50ms -g 450ms +i 50ms -i 150ms +l 50ms -l 100ms +i 50ms -i 2400ms +s 50ms -s 50ms +t 50ms
+-t 450ms +i 50ms -i 200ms +c 50ms -c 200ms +h 50ms -h 50ms +e 50ms -e 250ms +s 100ms -s 250ms +p
+50ms -p 250ms +i 50ms -i 250ms +r 50ms -r 50ms +a 100ms -a 200ms +l 50ms -l 200ms +i 50ms -i 150ms
++d 50ms -d 100ms +o 50ms -o 200ms +s 50ms -s 200ms +o 50ms -o 200ms +s 50ms -s 150ms +u 50ms -u
+450ms +p 50ms -p 100ms +e 50ms +r 0ms -e 0ms -r 250ms +c 50ms -c 150ms +a 50ms -a 200ms +l 50ms -l
+250ms +i 50ms -i 250ms +f 50ms -f 150ms +r 50ms -r 500ms +a 100ms -a 200ms +g 50ms -g 150ms +i 50ms
+-i 150ms +l 50ms -l 250ms +i 50ms -i 200ms +s 50ms -s 200ms +t 50ms -t 450ms +i 50ms -i 150ms +c
+50ms -c 150ms +h 50ms -h 50ms +e 50ms -e 150ms +s 50ms -s 150ms +p 50ms -p 250ms +i 50ms -i 100ms +r
+50ms -r 0ms +a 100ms -a 200ms +l 50ms -l 150ms +i 50ms -i 250ms +d 50ms -d 150ms +o 100ms -o 50ms +s
+50ms -s 150ms +o 50ms -o 12750ms +s 50ms -s 50ms +u 50ms -u 850ms +p 50ms -p 50ms +e 50ms +r 50ms -e
+0ms -r 250ms +c 50ms -c 450ms +a 50ms -a 150ms +l 50ms -l 250ms +i 50ms -i 100ms +f 50ms -f 100ms +r
+50ms -r 0ms +a 100ms -a 150ms +g 50ms -g 100ms +i 50ms -i 100ms +l 50ms -l 100ms +i 50ms -i 100ms +s
+50ms -s 200ms +t 50ms -t 400ms +i 50ms -i 150ms +c 50ms -c 150ms +h 50ms -h 0ms +e 100ms -e 150ms +s
+100ms -s 300ms +p 50ms -p 300ms +i 50ms -i 400ms +r 50ms -r 0ms +a 50ms -a 200ms +l 50ms -l 150ms +i
+50ms -i 50ms +d 50ms -d 100ms +o 50ms -o 50ms +s 100ms -s 50ms +o 50ms -o 1500ms +1 50ms -1 450ms +2
+100ms -2 250ms +3 50ms -3 200ms +4 50ms -4 200ms +5 50ms -5 150ms +6 50ms -6 150ms +7 100ms -7 200ms
++8 50ms -8 400ms +9 100ms -9 150ms +0 50ms -0 3900ms +rightshift 250ms +1 100ms -1 150ms -rightshift
+2550ms +leftctrl 0ms +rightalt 300ms +e 50ms -e 100ms -leftctrl 0ms -rightalt 4750ms +leftctrl 200ms
++leftalt 0ms +e 100ms -e 100ms -leftalt 0ms -leftctrl 0ms
+"""
+
+# € twice: left Ctrl + right Alt + E, then right Ctrl + right Alt + E
+[macros.euro]
+events = """
++leftctrl 0ms +rightalt 350ms +e 50ms -e 150ms -leftctrl 0ms -rightalt 3500ms +rightctrl 250ms
++rightalt 200ms +e 100ms -e 50ms -leftctrl 0ms -rightalt 0ms -rightctrl 0ms
+"""

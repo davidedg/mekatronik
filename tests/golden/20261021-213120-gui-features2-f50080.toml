@@ -1,0 +1,28 @@
+# Expected profile of the write 20261021-213120-gui-features2.pcap frame 50080: plus T7 macro "mix" made in the macro editor: overlapping keys, Copy and Page Up actions (example of formats/macro-data.md).
+schema = 1
+name = "features"
+
+[iss]
+leftshift = 2
+leftctrl = 3
+
+[keys]
+T1 = { macro = "ab" }
+T2 = { macro = "m12", repeat = 3 }
+T3 = { launch = "notepad" }
+T4 = { macro = "m12", repeat = "hold" }
+T5 = { macro = "m12", repeat = "toggle" }
+T7 = { macro = "mix" }
+f12 = { macro = "ab" }
+
+[remap]
+scrolllock = "leftctrl"
+
+[macros.ab]
+events = "+a 150ms -a 1900ms +b 50ms -b"
+
+[macros.m12]
+events = "+1 50ms -1 1000ms +2 50ms -2 0ms"
+
+[macros.mix]
+events = "+1 450ms +3 100ms -3 100ms -1 0ms +leftctrl 50ms +c 50ms -c 50ms -leftctrl 0ms +pageup 50ms -pageup 0ms"

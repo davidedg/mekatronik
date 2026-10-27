@@ -1,0 +1,7 @@
+# Expected profile of the write 20261021-221116-singlekey-launch.pcap frame 7940: plus F11 launching a program (T13).
+schema = 1
+name = "p3"
+
+[keys]
+T8 = { key = "x" }
+f11 = { launch = "notepad" }
