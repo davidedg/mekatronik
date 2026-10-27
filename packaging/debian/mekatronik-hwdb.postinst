@@ -1,0 +1,14 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    # the hwdb now, in /usr as udev does (its own trigger comes later), then a change event for each MEKA G-Unit plugged in
+    # and everything below it, so that its input devices get the entry at once
+    systemd-hwdb --usr update >/dev/null 2>&1 || true
+    for d in /sys/bus/usb/devices/*; do
+        [ "$(cat "$d/idVendor" 2>/dev/null)" = 060b ] && [ "$(cat "$d/idProduct" 2>/dev/null)" = 5253 ] &&
+            udevadm trigger --action=change --parent-match="$d" >/dev/null 2>&1 || true
+    done
+fi
+
+#DEBHELPER#

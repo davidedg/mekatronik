@@ -1,0 +1,37 @@
+#!/usr/bin/make -f
+# One source, split by directory into the packages of the Fedora spec (packaging/fedora).
+# Test build of the working copy's HEAD in a clean container: packaging/debian/build.sh.
+
+
+%:
+	dh $@ --with python3 --buildsystem=pybuild
+
+override_dh_auto_test:
+	desktop-file-validate linux/applications/*.desktop linux/autostart/*.desktop
+	QT_QPA_PLATFORM=offscreen PYTHONPATH=src python3 -m pytest -q -p no:cacheprovider
+
+override_dh_auto_install:
+	dh_auto_install
+	install -Dm644 linux/udev/70-mekatronik.hwdb -t debian/tmp/usr/lib/udev/hwdb.d/
+	install -Dm644 linux/udev/70-mekatronik-service.rules -t debian/tmp/usr/lib/udev/rules.d/
+	install -Dm644 linux/sysusers.d/mekatronik.conf -t debian/tmp/usr/lib/sysusers.d/
+	install -Dm644 linux/systemd/mekatronikd.service -t debian/tmp/usr/lib/systemd/system/
+	install -Dm644 linux/dbus-1/system.d/*.conf -t debian/tmp/usr/share/dbus-1/system.d/
+	install -Dm644 linux/dbus-1/system-services/*.service -t debian/tmp/usr/share/dbus-1/system-services/
+	install -Dm644 linux/polkit-1/actions/*.policy -t debian/tmp/usr/share/polkit-1/actions/
+	install -Dm644 linux/polkit-1/rules.d/*.rules -t debian/tmp/usr/share/doc/mekatronik/polkit/
+	install -Dm644 README.md -t debian/tmp/usr/share/doc/mekatronik/
+	install -Dm644 docs/*.md -t debian/tmp/usr/share/doc/mekatronik/docs/
+	install -d debian/tmp/usr/share/icons
+	cp -r linux/icons/hicolor debian/tmp/usr/share/icons/
+	install -Dm644 linux/applications/*.desktop -t debian/tmp/usr/share/applications/
+	install -Dm644 linux/metainfo/*.metainfo.xml -t debian/tmp/usr/share/metainfo/
+	install -Dm644 linux/autostart/Mekatronik.Agent.desktop -t debian/tmp/etc/xdg/autostart/
+
+# the service starts with the keyboard (udev) or on the first D-Bus call, never at install; the
+# maintainer scripts of mekatronik-common reload systemd and restart it after an upgrade
+override_dh_installsystemd:
+
+# the pages of docs/ link to each other and the README links them: keep their names
+override_dh_compress:
+	dh_compress -X.md

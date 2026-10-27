@@ -1,0 +1,4 @@
+# not uploaded to Debian: no bug to close
+initial-upload-closes-no-bugs
+# the commands are described by --help, the README and docs/ (in mekatronik-common)
+no-manual-page

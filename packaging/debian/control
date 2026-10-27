@@ -1,0 +1,99 @@
+Source: mekatronik
+Section: utils
+Priority: optional
+Maintainer: Davide Del Grande <delgrande.davide@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               dh-python,
+               pybuild-plugin-pyproject,
+               python3-all,
+               python3-setuptools (>= 77),
+               desktop-file-utils,
+               python3-pytest,
+               python3-pytestqt,
+               python3-dbusmock,
+               python3-dbus,
+               python3-gi,
+               python3-tomlkit,
+               python3-usb,
+               python3-pyside6.qtwidgets,
+               python3-pyside6.qttest,
+               gir1.2-gudev-1.0,
+               libxkbcommon0,
+               xkb-data,
+               dbus-daemon
+Standards-Version: 4.7.2
+Homepage: https://github.com/davidedg/mekatronik
+Rules-Requires-Root: no
+
+Package: mekatronik
+Architecture: all
+Depends: mekatronik-hwdb (= ${binary:Version}),
+         mekatronik-common (= ${binary:Version}),
+         mekatronik-cli (= ${binary:Version}),
+         mekatronik-gui (= ${binary:Version}),
+         mekatronik-agent (= ${binary:Version}),
+         ${misc:Depends}
+Description: program the Thermaltake MEKA G-Unit keyboard (all of it)
+ mekatronik programs the on-board macros, key remaps, Instant Shift, profiles
+ and lights of the Thermaltake MEKA G-Unit keyboard (USB 060b:5253). This
+ package installs all of it: the service, the command, the configuration
+ program and the agent.
+
+Package: mekatronik-hwdb
+Architecture: all
+Depends: udev, ${misc:Depends}
+Description: MEKA G-Unit: keep the keyboard's notification codes from acting as keys
+ The keyboard reports profile, mode and backlight changes as key codes that
+ the desktop would take for Sleep, Screen Lock, Back, Forward and so on. This
+ hwdb entry maps them to "reserved". Useful even without the rest of
+ mekatronik.
+
+Package: mekatronik-common
+Architecture: all
+Depends: mekatronik-hwdb (= ${binary:Version}),
+         python3-gi,
+         gir1.2-glib-2.0,
+         gir1.2-gudev-1.0,
+         libxkbcommon0,
+         xkb-data,
+         polkitd,
+         dbus,
+         systemd,
+         acl,
+         hicolor-icon-theme,
+         ${python3:Depends},
+         ${misc:Depends}
+Description: MEKA G-Unit: library, service mekatronikd, icons
+ The library shared by the other packages, and the system service
+ mekatronikd: the only program that opens the keyboard (its interface 0
+ carries every key typed). It runs as the user mekatronik, starts when a
+ keyboard is plugged in and answers on the D-Bus system bus, with polkit.
+
+Package: mekatronik-cli
+Architecture: all
+Depends: mekatronik-common (= ${binary:Version}), ${python3:Depends}, ${misc:Depends}
+Description: MEKA G-Unit: the command mekatronik
+ The command mekatronik: check profile files, write them to the keyboard,
+ read it back, lights, mode, sets, import of the Windows vendor files.
+
+Package: mekatronik-gui
+Architecture: all
+Depends: mekatronik-common (= ${binary:Version}),
+         python3-pyside6.qtcore,
+         python3-pyside6.qtgui,
+         python3-pyside6.qtwidgets,
+         ${python3:Depends},
+         ${misc:Depends}
+Recommends: mekatronik-agent (= ${binary:Version})
+Description: MEKA G-Unit: the configuration program
+ mekatronik-gui (PySide6): the keyboard's slots, mode and lights, the profile
+ editor with the drawn keyboard and the macro editor, sets and settings.
+
+Package: mekatronik-agent
+Architecture: all
+Depends: mekatronik-common (= ${binary:Version}), ${python3:Depends}, ${misc:Depends}
+Description: MEKA G-Unit: tray icon, notifications, launch keys, lights at login
+ Mekatronik Agent, started with the desktop: tray menu (profile, mode,
+ Configure), notifications of profile, mode and backlight changes, the
+ programs of the launch keys, and the lights sent again when the keyboard has
+ forgotten them.

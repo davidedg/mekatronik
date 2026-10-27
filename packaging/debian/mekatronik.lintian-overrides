@@ -1,0 +1,4 @@
+# not uploaded to Debian: no bug to close
+initial-upload-closes-no-bugs
+# the package that installs the others
+empty-binary-package

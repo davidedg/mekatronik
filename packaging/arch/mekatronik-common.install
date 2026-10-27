@@ -1,0 +1,28 @@
+# The hooks of systemd and dbus do the rest: user mekatronik, hwdb, udev rules (with a trigger: a keyboard
+# already plugged gets the new owner and starts the service), daemon-reload, D-Bus reload.
+
+_clear_acls() {
+  # ACL entries given to the keyboard's hidraw nodes before (by another rule): void with mode 0600, removed
+  local n
+  for n in /sys/bus/usb/devices/*/*:*/0003:060B:5253.*/hidraw/hidraw*; do
+    [ -e "$n" ] && setfacl -b "/dev/${n##*/}" 2>/dev/null
+  done
+  return 0
+}
+
+post_install() {
+  _clear_acls
+}
+
+post_upgrade() {
+  _clear_acls
+  # restarted by the hook enqueue-marked once the transaction ends; a stop waits for a write running
+  systemctl -q is-active mekatronikd.service 2>/dev/null &&
+    systemctl set-property mekatronikd.service Markers=+needs-restart 2>/dev/null
+  return 0
+}
+
+pre_remove() {
+  systemctl stop mekatronikd.service 2>/dev/null
+  return 0
+}

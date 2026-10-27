@@ -1,0 +1,11 @@
+# Warnings checked and kept (rpmlint -r packaging/fedora/mekatronik.rpmlintrc; build.sh adds one for
+# its test builds, whose version is not the changelog's):
+# libxkbcommon is loaded with ctypes and libgudev through GObject introspection: no automatic dependency
+addFilter("explicit-lib-dependency (libgudev|libxkbcommon)")
+# the GLib, Gio and GUdev bindings (no python3dist() name)
+addFilter("python-leftover-require python3-gobject")
+# the commands are described by --help, the README and docs/ (in mekatronik-common)
+addFilter("no-manual-page-for-binary")
+addFilter("no-documentation")
+# the hwdb lives in /usr/lib/udev/hwdb.d
+addFilter("only-non-binary-in-usr-lib")

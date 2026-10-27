@@ -1,0 +1,9 @@
+# not uploaded to Debian: no bug to close
+initial-upload-closes-no-bugs
+# the commands are described by --help, the README and docs/ (in mekatronik-common)
+no-manual-page
+# the keyboard is announced by the AppStream metainfo of mekatronik-gui, the package with the desktop
+# file (as the Debian AppStream guidelines ask); lintian looks for it in this package only. The rule
+# gives no access to the console user: its "uaccess" is TAG-=, taken away
+appstream-metadata-missing-modalias-provide match rule usb:v060Bp5253d* [usr/lib/udev/rules.d/70-mekatronik-service.rules:*]
+appstream-metadata-missing-modalias-provide usr/lib/udev/rules.d/70-mekatronik-service.rules

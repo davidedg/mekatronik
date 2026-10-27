@@ -1,0 +1,26 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    systemd-sysusers /usr/lib/sysusers.d/mekatronik.conf
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    # a keyboard already plugged: the D-Bus policy first, then the new rules (owner of its nodes; starts
+    # the service)
+    busctl call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus ReloadConfig >/dev/null 2>&1 || true
+    udevadm control --reload >/dev/null 2>&1 || true
+    for d in /sys/bus/usb/devices/*; do
+        [ "$(cat "$d/idVendor" 2>/dev/null)" = 060b ] && [ "$(cat "$d/idProduct" 2>/dev/null)" = 5253 ] &&
+            udevadm trigger --action=change --parent-match="$d" >/dev/null 2>&1 || true
+    done
+    udevadm settle >/dev/null 2>&1 || true
+    # ACL entries given to its hidraw nodes before (by another rule): void with mode 0600, removed
+    for n in /sys/bus/usb/devices/*/*:*/0003:060B:5253.*/hidraw/hidraw*; do
+        [ -e "$n" ] && setfacl -b "/dev/${n##*/}" >/dev/null 2>&1 || true
+    done
+    # an upgrade: the service runs the new code (a stop waits for a write running)
+    if [ -n "$2" ]; then
+        deb-systemd-invoke try-restart mekatronikd.service >/dev/null 2>&1 || true
+    fi
+fi
+
+#DEBHELPER#

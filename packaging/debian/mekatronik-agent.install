@@ -1,0 +1,4 @@
+usr/lib/python3*/dist-packages/mekatronik/agent
+usr/bin/mekatronik-agent
+usr/share/applications/Mekatronik.Agent.desktop
+etc/xdg/autostart/Mekatronik.Agent.desktop

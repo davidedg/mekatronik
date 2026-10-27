@@ -1,0 +1,112 @@
+# Maintainer: Davide Del Grande (ddg)
+# One source, split by directory into the packages of the Fedora spec (packaging/fedora): the metapackage
+# mekatronik installs them all. Test build of the working copy's HEAD: packaging/arch/build.sh.
+
+pkgbase=mekatronik
+pkgname=(mekatronik mekatronik-hwdb mekatronik-common mekatronik-cli mekatronik-gui mekatronik-agent)
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Program the on-board macros, remaps, profiles and lights of the Thermaltake MEKA G-Unit keyboard"
+arch=('any')
+url='https://github.com/davidedg/mekatronik'
+license=('GPL-2.0-only')
+makedepends=(python-build python-installer python-setuptools python-wheel)
+checkdepends=(python-pytest python-pytest-qt python-dbusmock python-dbus
+              python-tomlkit python-pyusb python-gobject libgudev libxkbcommon xkeyboard-config pyside6)
+source=("$pkgbase-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=('SKIP')   # no release yet: set at the first tag
+
+build() {
+  cd "$pkgbase-$pkgver"
+  python -m build --wheel --no-isolation
+  /usr/bin/python -m installer --destdir="$srcdir/root" dist/*.whl   # the scripts' #! (PATH may say /usr/sbin)
+}
+
+check() {
+  cd "$pkgbase-$pkgver"
+  QT_QPA_PLATFORM=offscreen python -m pytest -q -p no:cacheprovider
+}
+
+_site() {
+  python -c 'import sysconfig; print(sysconfig.get_path("purelib"))'
+}
+
+# _take PART...: the package's part of the installed wheel (paths below /)
+_take() {
+  local part
+  for part in "$@"; do
+    install -d "$pkgdir/$(dirname "$part")"
+    cp -a "$srcdir/root/$part" "$pkgdir/$part"
+  done
+}
+
+package_mekatronik() {
+  pkgdesc="Thermaltake MEKA G-Unit keyboard: the service, the command, the configuration program and the agent"
+  depends=(mekatronik-hwdb mekatronik-common mekatronik-cli mekatronik-gui mekatronik-agent)
+}
+
+package_mekatronik-hwdb() {
+  pkgdesc="Thermaltake MEKA G-Unit keyboard: hwdb entry that keeps its notification codes from acting as keys"
+  depends=(systemd)
+  cd "$pkgbase-$pkgver"
+  install -Dm644 linux/udev/70-mekatronik.hwdb -t "$pkgdir/usr/lib/udev/hwdb.d/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_mekatronik-common() {
+  pkgdesc="Thermaltake MEKA G-Unit keyboard: library, service mekatronikd, icons"
+  depends=(mekatronik-hwdb python python-tomlkit python-pyusb python-gobject libgudev
+           libxkbcommon xkeyboard-config polkit dbus systemd hicolor-icon-theme)
+  install=mekatronik-common.install
+  local site
+  site=$(_site)
+  _take "${site#/}" usr/bin/mekatronikd
+  rm -r "$pkgdir/$site/mekatronik/"{cli,gui,agent}
+  cd "$pkgbase-$pkgver"
+  install -Dm644 linux/udev/70-mekatronik-service.rules -t "$pkgdir/usr/lib/udev/rules.d/"
+  install -Dm644 linux/sysusers.d/mekatronik.conf -t "$pkgdir/usr/lib/sysusers.d/"
+  install -Dm644 linux/systemd/mekatronikd.service -t "$pkgdir/usr/lib/systemd/system/"
+  install -Dm644 linux/dbus-1/system.d/*.conf -t "$pkgdir/usr/share/dbus-1/system.d/"
+  install -Dm644 linux/dbus-1/system-services/*.service -t "$pkgdir/usr/share/dbus-1/system-services/"
+  install -Dm644 linux/polkit-1/actions/*.policy -t "$pkgdir/usr/share/polkit-1/actions/"
+  install -Dm644 linux/polkit-1/rules.d/*.rules -t "$pkgdir/usr/share/doc/mekatronik/polkit/"
+  install -Dm644 README.md -t "$pkgdir/usr/share/doc/mekatronik/"
+  install -Dm644 docs/*.md -t "$pkgdir/usr/share/doc/mekatronik/docs/"
+  install -d "$pkgdir/usr/share/icons"
+  cp -r linux/icons/hicolor "$pkgdir/usr/share/icons/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_mekatronik-cli() {
+  pkgdesc="Thermaltake MEKA G-Unit keyboard: the command mekatronik"
+  depends=(mekatronik-common)
+  local site
+  site=$(_site)
+  _take "${site#/}/mekatronik/cli" usr/bin/mekatronik
+  install -Dm644 "$pkgbase-$pkgver/LICENSE" -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_mekatronik-gui() {
+  pkgdesc="Thermaltake MEKA G-Unit keyboard: the configuration program"
+  depends=(mekatronik-common pyside6)
+  optdepends=('mekatronik-agent: tray icon, notifications, launch keys and lights at login')
+  local site
+  site=$(_site)
+  _take "${site#/}/mekatronik/gui" usr/bin/mekatronik-gui
+  cd "$pkgbase-$pkgver"
+  install -Dm644 linux/applications/Mekatronik.desktop -t "$pkgdir/usr/share/applications/"
+  install -Dm644 linux/metainfo/*.metainfo.xml -t "$pkgdir/usr/share/metainfo/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
+
+package_mekatronik-agent() {
+  pkgdesc="Thermaltake MEKA G-Unit keyboard: tray icon, notifications, launch keys and lights at login"
+  depends=(mekatronik-common)
+  local site
+  site=$(_site)
+  _take "${site#/}/mekatronik/agent" usr/bin/mekatronik-agent
+  cd "$pkgbase-$pkgver"
+  install -Dm644 linux/applications/Mekatronik.Agent.desktop -t "$pkgdir/usr/share/applications/"
+  install -Dm644 linux/autostart/Mekatronik.Agent.desktop -t "$pkgdir/etc/xdg/autostart/"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname/"
+}
