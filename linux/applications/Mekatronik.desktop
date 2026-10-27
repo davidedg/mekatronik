@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Mekatronik
+GenericName=Keyboard configuration
+Comment=Profiles, macros and lights of the Thermaltake MEKA G-Unit keyboard
+Exec=mekatronik-gui
+TryExec=mekatronik-gui
+Icon=Mekatronik
+Terminal=false
+Categories=Qt;Settings;HardwareSettings;
+Keywords=keyboard;macro;profile;lights;backlight;MEKA;G-Unit;Thermaltake;
+StartupNotify=true
+SingleMainWindow=true

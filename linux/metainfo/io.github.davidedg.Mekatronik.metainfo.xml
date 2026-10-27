@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream: the configuration program in the software centres; the modalias lets them offer it when
+     the keyboard is plugged in. Installed by mekatronik-gui, next to Mekatronik.desktop. -->
+<component type="desktop-application">
+  <id>io.github.davidedg.Mekatronik</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-only</project_license>
+  <name>Mekatronik</name>
+  <summary>Program the Thermaltake MEKA G-Unit keyboard</summary>
+  <description>
+    <p>
+      Mekatronik programs the on-board macros, key remaps, Instant Shift, profiles and lights of the
+      Thermaltake Tt eSPORTS MEKA G-Unit keyboard. What is written stays in the keyboard and works on
+      any computer.
+    </p>
+    <ul>
+      <li>Three slots, each holding a profile, switched with the keyboard's keys or the tray menu</li>
+      <li>Macros typed with a picker, recorded, or written as text in a keyboard layout</li>
+      <li>Sets: the three profiles and the lights applied at once</li>
+      <li>Profiles imported from the slots or from the files of the Windows vendor software</li>
+      <li>A tray icon that shows the profile, mode and backlight changes and runs the launch keys</li>
+    </ul>
+    <p>
+      Only a system service opens the keyboard; writing to it asks for the user's password.
+    </p>
+  </description>
+  <launchable type="desktop-id">Mekatronik.desktop</launchable>
+  <developer id="io.github.davidedg">
+    <name>Davide Del Grande</name>
+  </developer>
+  <screenshots>
+    <screenshot type="default">
+      <caption>What each key of the active slot does</caption>
+      <image type="source" width="1200" height="760">https://raw.githubusercontent.com/davidedg/mekatronik/master/docs/screenshots/keyboard-bindings-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The profile editor: a macro on a key</caption>
+      <image type="source" width="1200" height="760">https://raw.githubusercontent.com/davidedg/mekatronik/master/docs/screenshots/profile-binding-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The lights, changed on the keys</caption>
+      <image type="source" width="1200" height="760">https://raw.githubusercontent.com/davidedg/mekatronik/master/docs/screenshots/keyboard-lights-light.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/davidedg/mekatronik</url>
+  <url type="bugtracker">https://github.com/davidedg/mekatronik/issues</url>
+  <url type="vcs-browser">https://github.com/davidedg/mekatronik</url>
+  <categories>
+    <category>Settings</category>
+    <category>HardwareSettings</category>
+  </categories>
+  <keywords>
+    <keyword>keyboard</keyword>
+    <keyword>macro</keyword>
+    <keyword>profile</keyword>
+    <keyword>backlight</keyword>
+    <keyword>MEKA</keyword>
+    <keyword>G-Unit</keyword>
+    <keyword>Thermaltake</keyword>
+  </keywords>
+  <provides>
+    <modalias>usb:v060Bp5253d*</modalias>
+    <binary>mekatronik-gui</binary>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.1.0" date="2026-10-27"/>
+  </releases>
+</component>

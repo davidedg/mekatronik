@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Mekatronik Agent
+GenericName=Keyboard notifications
+Comment=Tray icon, notifications, launch keys and lights of the Thermaltake MEKA G-Unit keyboard
+Exec=mekatronik-agent
+TryExec=mekatronik-agent
+Icon=Mekatronik
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=keyboard;tray;notifications;MEKA;G-Unit;Thermaltake;
+StartupNotify=false
+X-GNOME-UsesNotifications=true
