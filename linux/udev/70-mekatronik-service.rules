@@ -1,0 +1,29 @@
+# Thermaltake Tt eSPORTS MEKA G-Unit (USB 060b:5253): access for the service mekatronikd only.
+#
+# - USB device node: vendor control requests through libusb (the HID interfaces stay with usbhid).
+# - hidraw of interfaces 0 and 1: notification reports (profile, mode, backlight, launch program).
+#   Interface 0 also carries every key typed in Normal mode: only the service may read it, and it
+#   passes on the notifications alone.
+# - hidraw of interface 2 carries every key typed in Game mode: nobody but root (the service does not
+#   use it).
+# The keyboard's arrival starts the service (it exits a minute after the last keyboard is unplugged).
+#
+# Owner and mode are final (:=): some systems give every hidraw node to everybody in a later rule
+# (Bazzite's 92-viia.rules: MODE="0666", TAG+="uaccess", for the VIA keyboard configurator). The
+# hidraw nodes also get a seat that never exists: udev's uaccess builtin (73-seat-late.rules, which
+# also matches a uaccess tag left by an earlier event) and logind give the users of a seat's active
+# session ACLs on the devices of that seat only. The service takes the seat from the USB device.
+#
+# Never install together with 70-mekatronik.rules (development: uaccess for the logged-in user), which
+# gives interface 0 to every program of the session again.
+# Install to /usr/lib/udev/rules.d/ (package) or /etc/udev/rules.d/ (local).
+
+ACTION=="remove", GOTO="mekatronik_end"
+
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="060b", ATTR{idProduct}=="5253", OWNER:="mekatronik", MODE:="0600", TAG+="systemd", ENV{SYSTEMD_WANTS}+="mekatronikd.service"
+
+SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", IMPORT{builtin}="usb_id"
+SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="060b", ENV{ID_MODEL_ID}=="5253", ENV{ID_USB_INTERFACE_NUM}=="00|01", OWNER:="mekatronik"
+SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="060b", ENV{ID_MODEL_ID}=="5253", OWNER:="root", MODE:="0600", ENV{ID_SEAT}="seat-mekatronik", TAG-="uaccess"
+
+LABEL="mekatronik_end"

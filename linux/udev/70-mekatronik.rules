@@ -1,0 +1,18 @@
+# Thermaltake Tt eSPORTS MEKA G-Unit (USB 060b:5253): access for the logged-in user.
+# DEVELOPMENT ONLY (direct access without the service): never together with 70-mekatronik-service.rules.
+#
+# - USB device node: vendor control requests through libusb (the HID interfaces stay with usbhid).
+# - hidraw of interfaces 0 and 1: notification reports (profile, mode, backlight, launch program).
+#   These nodes also carry the keystrokes typed on the keyboard.
+#
+# uaccess must be tagged before 73-seat-late.rules, hence 70-.
+# Install to /usr/lib/udev/rules.d/ (package) or /etc/udev/rules.d/ (local).
+
+ACTION=="remove", GOTO="mekatronik_end"
+
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="060b", ATTR{idProduct}=="5253", TAG+="uaccess"
+
+SUBSYSTEM=="hidraw", SUBSYSTEMS=="usb", IMPORT{builtin}="usb_id"
+SUBSYSTEM=="hidraw", ENV{ID_VENDOR_ID}=="060b", ENV{ID_MODEL_ID}=="5253", ENV{ID_USB_INTERFACE_NUM}=="00|01", TAG+="uaccess"
+
+LABEL="mekatronik_end"

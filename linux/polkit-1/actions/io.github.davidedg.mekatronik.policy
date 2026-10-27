@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- Actions of the service mekatronikd. Defaults: everything free for the active local session but
+     writing a profile (the user's own password, kept a few minutes); nothing for other sessions.
+     To change them, copy an example of /usr/share/doc/mekatronik/polkit (linux/polkit-1/rules.d)
+     to /etc/polkit-1/rules.d/. The service (user mekatronik) owns the actions: polkit lets it check
+     callers of other users only then. -->
+<policyconfig>
+  <vendor>mekatronik</vendor>
+  <vendor_url>https://github.com/davidedg/mekatronik</vendor_url>
+  <icon_name>Mekatronik</icon_name>
+  <action id="io.github.davidedg.mekatronik.status">
+    <description>Read the state of the MEKA G-Unit keyboard</description>
+    <message>Authentication is required to read the state of the keyboard</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:mekatronik</annotate>
+  </action>
+  <action id="io.github.davidedg.mekatronik.read">
+    <description>Read the profiles stored in the MEKA G-Unit keyboard</description>
+    <message>Authentication is required to read the macros stored in the keyboard</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:mekatronik</annotate>
+  </action>
+  <action id="io.github.davidedg.mekatronik.write">
+    <description>Write profiles to the MEKA G-Unit keyboard</description>
+    <message>Authentication is required to write a profile to the keyboard</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_self_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:mekatronik</annotate>
+  </action>
+  <action id="io.github.davidedg.mekatronik.control">
+    <description>Change the active profile, mode and lights of the MEKA G-Unit keyboard</description>
+    <message>Authentication is required to change the profile, mode or lights of the keyboard</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:mekatronik</annotate>
+  </action>
+  <action id="io.github.davidedg.mekatronik.monitor">
+    <description>Receive the profile, mode, backlight and launch key events of the MEKA G-Unit keyboard</description>
+    <message>Authentication is required to receive the keyboard's events</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.owner">unix-user:mekatronik</annotate>
+  </action>
+</policyconfig>

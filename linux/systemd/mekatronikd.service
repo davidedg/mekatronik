@@ -1,0 +1,41 @@
+[Unit]
+Description=MEKA G-Unit keyboard service
+Documentation=https://github.com/davidedg/mekatronik
+
+[Service]
+Type=dbus
+BusName=io.github.davidedg.Mekatronik1
+ExecStart=/usr/bin/mekatronikd
+User=mekatronik
+Group=mekatronik
+Restart=on-failure
+# A stop waits for the request running: a slot of 16326 bytes takes ~7 s, written up to 3 times when busy.
+TimeoutStopSec=60
+UMask=0077
+# Only the keyboard's USB node (control requests) and hidraw (notifications, read only).
+DevicePolicy=closed
+DeviceAllow=char-usb_device rw
+DeviceAllow=char-hidraw r
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+# udev events come over netlink in the host's network namespace: no PrivateNetwork.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+IPAddressDeny=any
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM

@@ -1,0 +1,7 @@
+// MEKA G-Unit: everything without a password for the active local session (writing included).
+// Example: copy to /etc/polkit-1/rules.d/ to use it.
+polkit.addRule(function(action, subject) {
+    if (action.id.indexOf("io.github.davidedg.mekatronik.") == 0 && subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

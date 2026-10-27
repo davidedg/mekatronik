@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=io.github.davidedg.Mekatronik1
+Exec=/bin/false
+User=mekatronik
+SystemdService=mekatronikd.service

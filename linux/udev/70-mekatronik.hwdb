@@ -1,0 +1,47 @@
+# Thermaltake Tt eSPORTS MEKA G-Unit (USB 060b:5253): silence the notification codes.
+#
+# The keyboard reports profile, Normal/Game mode and backlight changes as usages F1-FE in its
+# boot keyboard report (interface 0), and "launch program" T keys as consumer usage 0xnnFD
+# (interface 1). hid-input maps them to real keys (F8 Game mode = KEY_SLEEP, F9 Normal mode =
+# KEY_SCREENLOCK, F1/F2/F3 profile = KEY_BACK/FORWARD/STOP, FA/FB backlight = KEY_REFRESH/CALC),
+# so the desktop would suspend, lock or navigate. Mapping them to "reserved" drops them from the
+# input devices; the raw reports stay readable on hidraw.
+#
+# Install to /usr/lib/udev/hwdb.d/ (package) or /etc/udev/hwdb.d/ (local), then run
+# systemd-hwdb update and udevadm trigger.
+
+# Interface 0, boot keyboard (has LEDs: ev 11)
+evdev:input:b0003v060Bp5253e*-e0,1,4,11,14,k*
+ KEYBOARD_KEY_700f1=reserved
+ KEYBOARD_KEY_700f2=reserved
+ KEYBOARD_KEY_700f3=reserved
+ KEYBOARD_KEY_700f4=reserved
+ KEYBOARD_KEY_700f5=reserved
+ KEYBOARD_KEY_700f6=reserved
+ KEYBOARD_KEY_700f7=reserved
+ KEYBOARD_KEY_700f8=reserved
+ KEYBOARD_KEY_700f9=reserved
+ KEYBOARD_KEY_700fa=reserved
+ KEYBOARD_KEY_700fb=reserved
+ KEYBOARD_KEY_700fc=reserved
+ KEYBOARD_KEY_700fd=reserved
+ KEYBOARD_KEY_700fe=reserved
+
+# Interface 1, consumer control: launch program, key number 1-15 (16-20 are above the
+# report's logical maximum and never reach the input device)
+evdev:input:b0003v060Bp5253e*-e0,1,2,3,4,k*
+ KEYBOARD_KEY_c01fd=reserved
+ KEYBOARD_KEY_c02fd=reserved
+ KEYBOARD_KEY_c03fd=reserved
+ KEYBOARD_KEY_c04fd=reserved
+ KEYBOARD_KEY_c05fd=reserved
+ KEYBOARD_KEY_c06fd=reserved
+ KEYBOARD_KEY_c07fd=reserved
+ KEYBOARD_KEY_c08fd=reserved
+ KEYBOARD_KEY_c09fd=reserved
+ KEYBOARD_KEY_c0afd=reserved
+ KEYBOARD_KEY_c0bfd=reserved
+ KEYBOARD_KEY_c0cfd=reserved
+ KEYBOARD_KEY_c0dfd=reserved
+ KEYBOARD_KEY_c0efd=reserved
+ KEYBOARD_KEY_c0ffd=reserved
