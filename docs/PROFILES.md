@@ -58,6 +58,26 @@ shows both sizes).
 `check`, `apply` and `apply-set` take `--disable-shared-macros` (a copy for each key, as the
 vendor software) or `--force-shared-macros` (shared even when the profile is small).
 
+## Launch keys and Windows
+
+A launch key's data holds its key number, which the keyboard sends when the key is pressed; the
+agent then runs the command of the slot. On Linux the agent knows the slot from the keyboard's own
+notifications, also during an Instant Shift. Windows does not pass those on, so there a launch key
+pressed while shifting would run the command of the active slot. With `--launch-slot-in-key` (or
+the setting `launch_slot_in_key` in the `[keyboard]` table of `settings.toml`, Settings in the
+configuration program) the slot is written in the key's data too, and the keyboard sends it back.
+
+- **Linux: not needed** (off by default). Turn it on only for a keyboard also used on Windows (dual
+  boot), so the slots written here behave right there.
+- Windows: on by default.
+- The agent understands both forms on either system; reading a slot (`read`, which profile a slot
+  holds) accepts both, so changing the setting does not make written slots look different.
+- The vendor software writes the key number alone. The keyboard does not store the command: the
+  vendor software runs the programs of its own profile files, never the commands written by this
+  tool. Launch keys written with the slot have not been tried with it.
+- Only launch keys change: macros, single keys and lights are played by the keyboard itself, in the
+  right slot.
+
 ## Profiles from Windows
 
 `import-windows` reads a copy of `%APPDATA%\Thermaltake\MEKA` from Windows (`Profile0.prof` to

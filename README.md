@@ -1,7 +1,7 @@
 # Mekatronik
 
 Program the on-board macros, key remaps, profiles and lights of the **Thermaltake Tt eSPORTS MEKA
-G-Unit** keyboard (`060b:5253`) on Linux.
+G-Unit** keyboard (`060b:5253`) on Linux and Windows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/keyboard-bindings-dark.png">
@@ -22,8 +22,9 @@ G-Unit** keyboard (`060b:5253`) on Linux.
 - **Import** of the profiles of the Windows vendor software.
 - A configuration program, a command line, and **Mekatronik Agent** in the tray: profile, mode and
   backlight changes, launch keys, lights sent again after a replug.
-- Only a system service opens the keyboard (it carries every key typed), and writing to it asks
-  for your password.
+- On Linux only a system service opens the keyboard (it carries every key typed), and writing to
+  it asks for your password. On Windows no driver is installed: Mekatronik uses one that comes with
+  Windows.
 
 ## Install
 
@@ -36,6 +37,9 @@ sudo dnf install mekatronik
 
 Fedora Atomic (Silverblue, Kinoite, Bazzite...), Arch Linux, Debian, Ubuntu, and installing without
 packages: [docs/INSTALL.md](docs/INSTALL.md).
+
+Windows 10 and 11: the installer `mekatronik-<version>-setup.exe` from the
+[releases](https://github.com/davidedg/mekatronik/releases); see [docs/WINDOWS.md](docs/WINDOWS.md).
 
 Then start **Mekatronik** from the menu. Mekatronik Agent starts by itself at the next login.
 
@@ -54,7 +58,8 @@ and writes them to the keyboard.
   <img alt="The lights, changed on the keys" src="docs/screenshots/keyboard-lights-light.png">
 </picture>
 
-Profiles are TOML files in `~/.config/mekatronik/profiles/`, shared with the command line:
+Profiles are TOML files in `~/.config/mekatronik/profiles/` (`%APPDATA%\Mekatronik\profiles` on
+Windows), shared with the command line:
 
 ```toml
 schema = 1
@@ -85,6 +90,7 @@ mekatronik import-windows DIR        profiles from the Windows software's files
 | Page | |
 |---|---|
 | [INSTALL.md](docs/INSTALL.md) | packages, Fedora Atomic, other distributions, without packages, removal |
+| [WINDOWS.md](docs/WINDOWS.md) | Windows: the installer, what differs, the driver, removal |
 | [GUI.md](docs/GUI.md) | the configuration program |
 | [PROFILES.md](docs/PROFILES.md) | profile and set files, key names, macros, import from Windows |
 | [CLI.md](docs/CLI.md) | the commands, writing and reading the keyboard, lights |

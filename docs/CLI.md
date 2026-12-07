@@ -15,9 +15,11 @@ mekatronik select N                        make slot N active
 mekatronik mode normal|game                the work mode (the keyboard does not show it)
 mekatronik light [ZONE=VALUE]... [--default|--restore]   show or set the lights
 mekatronik import-windows DIR [--layout it]   profiles and a set from the Windows software's files
+mekatronik driver [--repair|--restore|--new-ports on|off]   Windows only: the keyboard's driver
 ```
 
-Each command has `--help`. Profiles and sets: [PROFILES.md](PROFILES.md).
+Each command has `--help`. Profiles and sets: [PROFILES.md](PROFILES.md). `driver`:
+[WINDOWS.md](WINDOWS.md#the-driver).
 
 ## Using the keyboard
 

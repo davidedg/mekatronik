@@ -1,5 +1,7 @@
 # Installation
 
+Windows: [WINDOWS.md](WINDOWS.md). The rest of this page is about Linux.
+
 Fedora 44 and later, from [Copr](https://copr.fedorainfracloud.org/coprs/davidedg/mekatronik/):
 
 ```

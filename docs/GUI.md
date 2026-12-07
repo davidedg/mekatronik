@@ -55,7 +55,7 @@ left as it is); every change is saved at once.
 ## Settings
 
 Keyboard layout of the legends and texts, shared macros, read back after writing, slot active
-afterwards, lights; Mekatronik Agent (quit, start, start at login), launch keys when locked, tray
+afterwards, lights, the slot in launch keys ([PROFILES.md](PROFILES.md#launch-keys-and-windows)); Mekatronik Agent (quit, start, start at login), launch keys when locked, tray
 icon.
 
 <picture>

@@ -35,11 +35,40 @@ The Fedora and Debian scripts also install the packages in a second clean contai
 `rpmlint` with `packaging/fedora/mekatronik.rpmlintrc`, or `lintian` with
 `packaging/debian/*.lintian-overrides` (the warnings kept, and why).
 
+## Windows
+
+`packaging/windows/build.ps1`, on Windows, with Python 3.12 or later and
+[Inno Setup](https://jrsoftware.org/isinfo.php) 7 installed:
+
+```
+powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 [-Python <python.exe>] [-NoInstaller]
+```
+
+It builds the working tree as it is (no container, no tests: run `python -m pytest` first):
+
+1. a virtual environment in `build\windows\venv` with the package, its `agent` and `gui` extras and
+   PyInstaller;
+2. `dist\windows\mekatronik\` with PyInstaller (`mekatronik.spec`): `mekatronik.exe` (console),
+   `mekatronik-gui.exe` and `mekatronik-agent.exe`, sharing one `_internal` folder (Python, Qt, the
+   libusb DLL, the icons). Qt parts a widgets program never loads are left out;
+3. `dist\windows\mekatronik-<version>-setup.exe` with Inno Setup (`mekatronik.iss`).
+
+The version is the one of `pyproject.toml`. Nothing is signed.
+
+The installer holds no driver logic: it runs the installed `mekatronik.exe driver --repair`, then
+`--new-ports on` or `off` after its check box, and the uninstaller `--new-ports off` and
+`--restore`. The folder is fixed (`Program Files\Mekatronik`): the task of new USB ports runs
+`mekatronik.exe` as SYSTEM, which is only safe where administrators alone can write.
+The installer writes a log in `%TEMP%` (`Setup Log <date> #<n>.txt`: what each driver step
+printed); the uninstaller does with `unins000.exe /LOG=<file>`. Both run unattended with
+`/VERYSILENT /SUPPRESSMSGBOXES` (the agent is then not started at the end).
+`windows/Mekatronik.ico` is made by `tools/gen_icons.py` from the PNG icons.
+
 ## Release
 
 1. On `dev`: `Version` and a `%changelog` entry in `packaging/fedora/mekatronik.spec`, `pkgver` (and
-   `pkgrel=1`) in `packaging/arch/PKGBUILD`, an entry in `packaging/debian/changelog`, `version` in
-   `pyproject.toml`, a `<release>` (version and date) in
+   `pkgrel=1`) in `packaging/arch/PKGBUILD`, the entry of `packaging/debian/changelog` (`unstable`
+   instead of `UNRELEASED`, and the date), `version` in `pyproject.toml` (without `.dev0`), a `<release>` (version and date) in
    `linux/metainfo/io.github.davidedg.Mekatronik.metainfo.xml`. `packaging/release-check.sh` checks
    that they agree.
 2. Release builds of that commit: each `build.sh` with `--release` (e.g.
@@ -57,5 +86,8 @@ The Fedora and Debian scripts also install the packages in a second clean contai
    ```
 
 5. Both recipes download `archive/vX.Y.Z.tar.gz`: set its `sha256sums` in the PKGBUILD.
-6. On `dev`, the next version in the recipes: test builds (`X.Y.Z~devN`) would otherwise be older than
-   the release.
+6. On Windows, `packaging\windows\build.ps1` on the release commit: the installer is attached to
+   the GitHub release.
+7. On `dev`, the next version: `Version` in the spec, `pkgver` in the PKGBUILD (`sha256sums` back to
+   `SKIP`), an `UNRELEASED` entry in `packaging/debian/changelog`, `X.Y.Z.dev0` in `pyproject.toml`.
+   Test builds (`X.Y.Z~devN`) would otherwise be older than the release.

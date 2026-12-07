@@ -23,9 +23,9 @@ packages or the service rule. The other system files: [INSTALL.md](INSTALL.md#wi
 |---|---|
 | `src/mekatronik/protocol/` | the tables and requests as bytes |
 | `src/mekatronik/model/` | profile model, key names, validation, profile <-> tables |
-| `src/mekatronik/layouts/` | text <-> keys through libxkbcommon |
+| `src/mekatronik/layouts/` | text <-> keys: libxkbcommon on Linux, the layout DLLs on Windows; files name layouts the xkb way, `klids.py` maps the Windows ones |
 | `src/mekatronik/storage/` | profile and set files (read, and changed in place keeping comments), settings, state file |
-| `src/mekatronik/transport/` | the keyboard: control requests with pyusb, notifications from hidraw, udev; the client of the service (`dbus.py`, `dbusapi.py`); the keyboards and their events for the agent and the GUI (`sources.py`) |
+| `src/mekatronik/transport/` | the keyboard: control requests with pyusb, notifications from hidraw, udev; the client of the service (`dbus.py`, `dbusapi.py`, the values in `wire.py`); WinUSB on Windows (`windriver.py`); the keyboards and their events for the agent and the GUI (`sources.py`) |
 | `src/mekatronik/control/` | operations shared by the CLI, the GUI and the agent (lights, writing slots, identifying them) |
 | `src/mekatronik/service/` | `mekatronikd`: D-Bus objects, a thread per keyboard, polkit and logind checks |
 | `src/mekatronik/cli/` | the `mekatronik` command |
