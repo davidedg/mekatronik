@@ -1,0 +1,119 @@
+# The Windows installer of a release, built by GitHub from the tag and attached to a draft release.
+# Runs when a tag vX.Y.Z is pushed, or by hand for an existing tag (Actions > Release > Run workflow).
+# The draft is published by hand, after the installer was tried (docs/PACKAGING.md, Release).
+#
+# The sources, mekatronik.spec and mekatronik.iss are the tag's; build.ps1, constraints.txt and the release
+# notes are those of the commit this workflow runs from (the same commit when the tag triggers it).
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to build (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: write        # the draft release and its file; nothing else
+
+env:
+  TAG: ${{ inputs.tag || github.ref_name }}
+  INNO_VERSION: "7.1.1"
+  INNO_URL: https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe
+  INNO_SHA256: 8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Scripts of this commit
+        uses: actions/checkout@v5
+        with:
+          path: ci
+
+      - name: Sources of the tag
+        uses: actions/checkout@v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          path: src
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Version of the tag
+        run: |
+          $version = (Select-String -Path src\pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne $env:TAG) { throw "the tag is $env:TAG, pyproject.toml says $version" }
+          "VERSION=$version" >> $env:GITHUB_ENV
+
+      - name: Inno Setup
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP "innosetup.exe"
+          Invoke-WebRequest $env:INNO_URL -OutFile $setup
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne $env:INNO_SHA256) { throw "Inno Setup $env:INNO_VERSION: sha256 is $hash" }
+          $dir = Join-Path $env:RUNNER_TEMP "inno"
+          $p = Start-Process -Wait -PassThru $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$dir"
+          if ($p.ExitCode -ne 0) { throw "Inno Setup's installer ended with $($p.ExitCode)" }
+          "ISCC=$dir\ISCC.exe" >> $env:GITHUB_ENV
+
+      - name: Tests
+        working-directory: src
+        env:
+          PIP_CONSTRAINT: ${{ github.workspace }}\ci\packaging\windows\constraints.txt
+        run: |
+          python -m pip install --quiet -e ".[agent,gui,test]"
+          python -m pytest -q
+          if ($LASTEXITCODE -ne 0) { throw "tests failed" }
+
+      - name: Build
+        run: |
+          ci\packaging\windows\build.ps1 -Python python -Iscc $env:ISCC -Root src
+          if (-not (Test-Path "src\dist\windows\mekatronik-$env:VERSION-setup.exe")) { throw "no installer" }
+
+      - name: Install, run, remove
+        run: |
+          $setup = "src\dist\windows\mekatronik-$env:VERSION-setup.exe"
+          $log = Join-Path $env:RUNNER_TEMP "setup.log"
+          $p = Start-Process -Wait -PassThru $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log"
+          Get-Content $log | Select-String "mekatronik driver"
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          $app = "$env:ProgramFiles\Mekatronik"
+          $help = & "$app\mekatronik.exe" --help
+          $help | Select-Object -First 3
+          if ($LASTEXITCODE -ne 0) { throw "mekatronik --help ended with $LASTEXITCODE" }
+          $found = (Get-Item "$app\mekatronik.exe").VersionInfo.ProductVersion
+          if ($found -ne $env:VERSION) { throw "the installed program says version $found" }
+          & "$app\mekatronik.exe" driver -v        # no keyboard here: it says so
+          $p = Start-Process -Wait -PassThru "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          if ($p.ExitCode -ne 0) { throw "the uninstaller ended with $($p.ExitCode)" }
+          Start-Sleep 3
+          if (Test-Path "$app\mekatronik.exe") { throw "the program is still there after uninstalling" }
+          exit 0
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $setup = "src\dist\windows\mekatronik-$env:VERSION-setup.exe"
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          $notes = Join-Path $env:RUNNER_TEMP "notes.md"
+          $written = "ci\packaging\release-notes\$env:VERSION.md"
+          if (Test-Path $written) { Get-Content $written -Raw | Set-Content $notes -NoNewline }
+          else { "Mekatronik $env:VERSION" | Set-Content $notes }
+          "`n`nSHA-256 of ``mekatronik-$env:VERSION-setup.exe``: ``$hash``" | Add-Content $notes
+          gh release view $env:TAG -R $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            # a release of this tag exists already: only its file is replaced
+            gh release upload $env:TAG $setup --clobber -R $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $env:TAG $setup --draft --verify-tag --title "Mekatronik $env:VERSION" --notes-file $notes -R $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release ended with $LASTEXITCODE" }
+          "mekatronik-$env:VERSION-setup.exe sha256 $hash" >> $env:GITHUB_STEP_SUMMARY

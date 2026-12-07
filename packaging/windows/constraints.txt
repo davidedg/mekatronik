@@ -1,0 +1,30 @@
+# The versions the Windows package is built and tested with (pip freeze of the build that was tried by
+# hand, Python 3.13). build.ps1 passes this file to pip as constraints, also for the build of the package
+# itself: a release is never built with libraries that were not tried. To move to newer versions: build
+# with them, try the installer, then write here what `pip freeze` says.
+altgraph==0.17.5
+importlib_resources==7.1.0
+libusb-package==1.0.30.1
+packaging==26.4
+pefile==2024.8.26
+pyinstaller==6.22.3
+pyinstaller-hooks-contrib==2026.10
+PySide6==6.12.1
+PySide6_Addons==6.12.1
+PySide6_Essentials==6.12.1
+PySide6_Pdf==6.12.1.140
+PySide6_WebEngine==6.12.1.140
+pytest==9.2.0
+pytest-qt==4.5.0
+pyusb==1.3.1
+pywin32-ctypes==0.2.3
+setuptools==84.2.1
+shiboken6==6.12.1
+tomlkit==0.15.3
+typing_extensions==4.16.0
+winrt-runtime==4.2.1
+winrt-Windows.Data.Xml.Dom==4!10.0.28000.2957
+winrt-Windows.Foundation==4!10.0.28000.2957
+winrt-Windows.Foundation.Collections==4!10.0.28000.2957
+winrt-Windows.Storage.Streams==4!10.0.28000.2957
+winrt-Windows.UI.Notifications==4!10.0.28000.2957

@@ -86,8 +86,12 @@ printed); the uninstaller does with `unins000.exe /LOG=<file>`. Both run unatten
    ```
 
 5. Both recipes download `archive/vX.Y.Z.tar.gz`: set its `sha256sums` in the PKGBUILD.
-6. On Windows, `packaging\windows\build.ps1` on the release commit: the installer is attached to
-   the GitHub release.
+6. The Windows installer: the release tag starts the workflow `Release` on GitHub
+   (`.github/workflows/release.yml`; by hand for an existing tag: Actions > Release > Run workflow),
+   which runs the tests on Windows, builds the installer with `packaging\windows\build.ps1` in the
+   versions of `packaging/windows/constraints.txt`, installs and removes it once, and attaches it to
+   a **draft** release with the notes of `packaging/release-notes/X.Y.Z.md` and its SHA-256. Try the
+   installer of the draft with a keyboard, then publish the draft.
 7. On `dev`, the next version: `Version` in the spec, `pkgver` in the PKGBUILD (`sha256sums` back to
    `SKIP`), an `UNRELEASED` entry in `packaging/debian/changelog`, `X.Y.Z.dev0` in `pyproject.toml`.
    Test builds (`X.Y.Z~devN`) would otherwise be older than the release.
