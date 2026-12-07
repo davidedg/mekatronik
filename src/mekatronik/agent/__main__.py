@@ -1,5 +1,5 @@
 import sys
 
-from mekatronik.agent.main import main
+from mekatronik.agent import run
 
-sys.exit(main())
+sys.exit(run())

@@ -1,10 +1,11 @@
-"""mekatronik <command>: check, keys, new, import-windows without the keyboard; list, status, read, monitor read
-from it; apply, apply-set, init, select, mode, light write to it. pyusb and gi are imported only by the
-commands that use the keyboard.
+"""mekatronik <command>: check, keys, new, import-windows without the keyboard; list, status, read, monitor
+read from it; apply, apply-set, init, select, mode, light write to it; driver (Windows) gives it its driver.
+pyusb and gi are imported only by the commands that use the keyboard.
 
-The keyboard is reached through the service mekatronikd when it runs (or the bus can start it), else
-directly (development, root); --direct asks for direct access, refused while the service runs (two
-programs sending requests at once could hang the keyboard).
+The keyboard is reached through the program that owns it when it runs: the service mekatronikd on Linux
+(or the bus can start it), the Mekatronik agent on Windows; else directly (Linux: development, root);
+--direct asks for direct access, refused while that program runs (two programs sending requests at once
+could hang the keyboard).
 
 Exit codes: 0 done, 1 invalid file, 2 usage, 3 device, 4 warnings not accepted.
 """
@@ -17,11 +18,11 @@ import sys
 import time
 from pathlib import Path
 
+from mekatronik import layouts
 from mekatronik.control import lights as control_lights
 from mekatronik.control import slots as control_slots
 from mekatronik.control import write as control_write
 from mekatronik.control.lights import current_lights
-from mekatronik.layouts import xkb
 from mekatronik.model import lights
 from mekatronik.model.codec import SHARE_ALWAYS, SHARE_AUTO, SHARE_NEVER, allocate_slots
 from mekatronik.model.keys import POSITIONS, TKey, key_name, usage_name
@@ -30,7 +31,7 @@ from mekatronik.model.profile import MacroRef, ProfileSet, SingleKey, merged_iss
 from mekatronik.model.validate import check_profile
 from mekatronik.protocol import tables as tb
 from mekatronik.protocol.requests import MODE_GAME, MODE_NORMAL, PROFILES
-from mekatronik.storage import paths, state, template
+from mekatronik.storage import paths, settings, state, template
 from mekatronik.storage.profiles import (CODE_TO_USAGE, FileError, dump_profile, dump_set, is_set_text, load_profile,
                                         load_set, read_text)
 from mekatronik.transport import DeviceError
@@ -94,9 +95,9 @@ def shared_groups(profile, image):
     return [g for g in groups.values() if len(g) > 1]
 
 
-def check_one(path, profile, report, slot, iss, show_bytes, out, share=SHARE_AUTO):
+def check_one(path, profile, report, slot, iss, show_bytes, out, share=SHARE_AUTO, launch_slot=False):
     """Validate and describe one profile into out -> (report, image or None, launch commands)."""
-    report, image, launches = control_write.check(profile, report, slot, iss, share)
+    report, image, launches = control_write.check(profile, report, slot, iss, share, launch_slot)
     where = f" for slot {slot}" if slot else ""
     out.append(f"{path}: profile {profile.name!r}{where}")
     out += describe(profile, image, iss)
@@ -118,6 +119,16 @@ def check_one(path, profile, report, slot, iss, show_bytes, out, share=SHARE_AUT
         out.append("  errors:")
         out += [f"    {e.message}" for e in report.errors]
     return report, image, launches
+
+
+def launch_slot(args):
+    """Whether launch keys are written with their slot: the option, else the setting (storage/settings)."""
+    if getattr(args, "launch_slot", None) is not None:
+        return args.launch_slot
+    try:
+        return settings.get("keyboard", "launch_slot_in_key")
+    except FileError as e:
+        raise UsageError(str(e)) from None
 
 
 def find_file(ref):
@@ -149,10 +160,12 @@ def cmd_check(args):
                 continue
             profile, preport = load_profile(ppath)
             iss = merged_iss(profile.iss, (pset.iss or {}).get(slot))
-            ok &= not check_one(ppath, profile, preport, slot, iss, args.bytes, out, args.share)[0].errors
+            ok &= not check_one(ppath, profile, preport, slot, iss, args.bytes, out, args.share,
+                                  launch_slot(args))[0].errors
     else:
         profile, report = load_profile(path)
-        ok = not check_one(path, profile, report, args.slot, None, args.bytes, out, args.share)[0].errors
+        ok = not check_one(path, profile, report, args.slot, None, args.bytes, out, args.share,
+                                  launch_slot(args))[0].errors
     print("\n".join(out))
     return EXIT_OK if ok else EXIT_INVALID
 
@@ -166,8 +179,8 @@ def cmd_keys(args):
     layout = None
     if args.layout:
         try:
-            layout = xkb.Layout(args.layout, CODE_TO_USAGE)
-        except xkb.LayoutError as e:
+            layout = layouts.load(args.layout, CODE_TO_USAGE)
+        except layouts.LayoutError as e:
             raise UsageError(str(e)) from None
     print("T1-T12: the macro keys on the left (functions only)")
     print(f"{'name':20} {'usage':6} {'on the keyboard':16}" + ("  alone shift altgr" if layout else ""))
@@ -247,12 +260,10 @@ def cmd_import_windows(args):
 
 
 def service_client():
-    """The D-Bus client module, or None when PyGObject is missing or no service bus is to be used."""
-    try:
-        from mekatronik.transport import dbus
-    except ImportError:
-        return None
-    return dbus if dbus.bus_type() is not None else None
+    """The client of the program that owns the keyboards (transport/direct.owner): the service's D-Bus
+    client on Linux, the agent's pipe client on Windows; None when there is none to use."""
+    from mekatronik.transport import direct
+    return direct.owner()
 
 
 def start_polkit_agent():
@@ -279,12 +290,12 @@ def found_keyboards(args):
     client = service_client()
     if getattr(args, "direct", False):
         if client and client.running():
-            raise UsageError("the service mekatronikd is running: leave --direct out, or stop it first "
-                             "(systemctl stop mekatronikd)")
+            raise UsageError(f"{client.OWNER} is running: leave --direct out, or {client.STOP_HINT}")
         from mekatronik.transport import direct
         keyboards = direct.find()
     elif client and client.available():
-        start_polkit_agent()
+        if sys.platform != "win32":
+            start_polkit_agent()
         keyboards = client.find()
     else:
         from mekatronik.transport import direct
@@ -418,7 +429,7 @@ def cmd_status(args):
     if mode == "unknown":
         print("  mode: not readable (mekatronik monitor shows the mode key)")
     else:
-        print(f"  mode: {mode} (the last mode key seen by mekatronikd)")
+        print(f"  mode: {mode} (as {service_client().OWNER} last saw it)")
     found = control_slots.candidates()
     for slot in PROFILES:
         read = keyboard.read_slot(slot)
@@ -466,7 +477,8 @@ def write_jobs(args, jobs, keyboard=None, warnings=(), light_changes=None):
     out, checked, warned = [], [], list(warnings)
     for job in jobs:
         report, image, launches = check_one(job.file or "(empty profile)", job.profile, job.report, job.slot,
-                                            job.iss, False, out, getattr(args, "share", SHARE_AUTO))
+                                            job.iss, False, out, getattr(args, "share", SHARE_AUTO),
+                                            launch_slot(args))
         # also the errors of the file, which check_profile does not see
         checked.append(control_write.Checked(job, report, None if report.errors else image, launches))
         warned += report.warning_lines()
@@ -590,12 +602,112 @@ NOTIFICATIONS = {"profile": "slot {} active", "mode": "{} mode", "backlight": "b
                  "launch": "launch key T{}"}
 
 
+def cmd_driver(args):
+    """Windows: the driver of interface 1 of the keyboards (WinUSB needed), bound or restored."""
+    if sys.platform != "win32":
+        raise UsageError("driver: only on Windows (on Linux the service and its udev rule give the access)")
+    from mekatronik.transport import pipeclient, windriver
+    try:
+        if args.repair:
+            windriver.check_vendor_driver()
+        if args.restore and pipeclient.running():     # it holds interface 1: Windows could not give it back
+            raise DeviceError(f"{pipeclient.OWNER} is running: {pipeclient.STOP_HINT}, then run this again")
+    except DeviceError as e:
+        if windriver.is_admin():
+            windriver.record_error(str(e))            # for who asked, not an administrator
+        raise
+    if args.new_ports:
+        if not windriver.is_admin():
+            if (args.new_ports == "on") == windriver.binds_new_ports():
+                print("nothing to do: new USB ports are " + ("already" if args.new_ports == "on" else "not")
+                      + " set up by Mekatronik itself")
+                return EXIT_OK
+            print("asking for administrator rights...", file=sys.stderr)
+            code = windriver.run_elevated("driver", "--new-ports", args.new_ports)
+            if code != EXIT_OK:
+                raise DeviceError(f"it could not be changed (code {code})")
+            print("new USB ports: " + ("set up by Mekatronik itself from now on" if windriver.binds_new_ports()
+                                       else "not set up by Mekatronik itself"))
+            return EXIT_OK
+        print(windriver.bind_new_ports(args.new_ports == "on"))
+        return EXIT_OK
+    if args.repair or args.restore:
+        if not windriver.is_admin():
+            lines, todo = driver_todo(windriver, args.repair)
+            if not todo:                         # no UAC prompt for nothing
+                print("\n".join(lines))
+                return EXIT_OK if lines[0].startswith("nothing") else EXIT_DEVICE
+            print("asking for administrator rights...", file=sys.stderr)
+            code = windriver.run_elevated("driver", "--repair" if args.repair else "--restore")
+            if code != EXIT_OK:
+                print(f"mekatronik: not every keyboard could be changed: {windriver.failure(code)}", file=sys.stderr)
+            args.all = args.restore
+            driver_status(windriver, args)       # what it is now, read again here (the elevated run is hidden)
+            return EXIT_DEVICE if code != EXIT_OK else EXIT_OK
+        lines, code = driver_change(windriver, args.repair)
+        windriver.record_error("; ".join(lines) if code != EXIT_OK else "")     # for who asked, not an administrator
+        print("\n".join(lines))
+        return code
+    return driver_status(windriver, args)
+
+
+def driver_status(windriver, args):
+    nodes = windriver.nodes(present_only=not args.all)
+    if not nodes:
+        raise DeviceError("no MEKA G-Unit connected")
+    for node in nodes:
+        state_text = "WinUSB: ready" if node.bound else (
+            f"{node.service or 'no driver'}: not usable by this tool, run 'mekatronik driver --repair'")
+        print(f"{node.location or node.instance}{'' if node.present else ' (not connected)'}: {state_text}")
+        if args.verbose:
+            print(f"  {node.instance}")
+    if args.verbose:
+        print("new USB ports: " + ("set up by Mekatronik itself" if windriver.binds_new_ports()
+                                   else "not set up by Mekatronik itself (driver --new-ports on)"))
+    present = [n for n in nodes if n.present]
+    if not present:
+        print("mekatronik: no MEKA G-Unit connected now", file=sys.stderr)
+        return EXIT_DEVICE
+    return EXIT_OK if all(n.bound for n in present) else EXIT_DEVICE
+
+
+def driver_todo(windriver, repair):
+    """The nodes to change: WinUSB on the connected keyboards that lack it (repair), or Windows' own driver
+    back on every keyboard it knows (restore) -> (lines when there is nothing to do, nodes)."""
+    nodes = windriver.nodes(present_only=repair)
+    todo = [n for n in nodes if (not n.bound if repair else n.bound)]
+    if not nodes:
+        return ["no MEKA G-Unit " + ("connected" if repair else "known to Windows")], []
+    if not todo:
+        return ["nothing to do: " + ("every keyboard has WinUSB" if repair else "no keyboard has WinUSB")], []
+    return [], todo
+
+
+def driver_change(windriver, repair):
+    """As administrator: driver_todo's nodes changed -> (lines, exit code)."""
+    try:
+        lines, todo = driver_todo(windriver, repair)
+    except DeviceError as e:
+        return [f"error: {e}"], EXIT_DEVICE
+    code = EXIT_OK if not lines or lines[0].startswith("nothing") else EXIT_DEVICE
+    for node in todo:
+        try:
+            lines += windriver.bind(node.instance) if repair else windriver.restore(node.instance)
+        except (DeviceError, OSError) as e:
+            lines.append(f"{node.instance}: {e}")
+            code = EXIT_DEVICE
+    return lines, code
+
+
 def cmd_monitor(args):
     keyboard = open_keyboard(args)
     print(f"keyboard on port {keyboard.port}, slot {keyboard.active_profile()} active; Ctrl+C to stop",
           file=sys.stderr)
     if via_service(keyboard):
         notes = service_client().notifications(keyboard)
+    elif sys.platform == "win32":
+        from mekatronik.transport import winsources
+        notes = winsources.notifications(keyboard)
     else:
         from mekatronik.transport import hidraw
         notes = hidraw.notifications(keyboard.port)
@@ -605,6 +717,11 @@ def cmd_monitor(args):
     except KeyboardInterrupt:
         pass
     return EXIT_OK
+
+
+def shown(*parts):
+    """A directory of the tool for a help text (argparse formats it: % doubled)."""
+    return paths.shown(*parts).replace("%", "%%")
 
 
 def parser():
@@ -630,8 +747,13 @@ def parser():
                        help="keys with the same macro share one copy of its data even below 4096 bytes "
                             "(default: only when the macro data would exceed 4096 bytes, the most "
                             "that can be read back)")
+    sharing.add_argument("--launch-slot-in-key", dest="launch_slot", action=argparse.BooleanOptionalAction,
+                         help="launch keys also hold their slot, so that on Windows a launch key pressed during "
+                              "an Instant Shift runs the command of the shifted slot; not needed on Linux, "
+                              "only for a keyboard also used on Windows (default: the setting "
+                              "keyboard.launch_slot_in_key, on for Windows, off for Linux)")
     p = sub.add_parser("check", help="validate a profile or a set, without the keyboard", parents=[sharing])
-    p.add_argument("file", help="profile or set file, or a name in ~/.config/mekatronik/profiles or sets")
+    p.add_argument("file", help=f"profile or set file, or a name in {shown('profiles')} or sets")
     p.add_argument("--slot", type=int, choices=PROFILES, help="slot the profile is meant for (Instant Shift)")
     p.add_argument("--bytes", action="store_true", help="show the tables as they would be written")
     p.set_defaults(func=cmd_check)
@@ -641,7 +763,7 @@ def parser():
     p = sub.add_parser("new", help="create a profile file from a commented template, or from a slot",
                        parents=[verbose, keyboard])
     p.add_argument("name")
-    p.add_argument("-o", "--output", help="file to create (default ~/.config/mekatronik/profiles/NAME.toml)")
+    p.add_argument("-o", "--output", help=f"file to create (default {shown('profiles', 'NAME.toml')})")
     p.add_argument("--from-slot", type=int, choices=PROFILES, metavar="N", help="read the profile from slot N")
     p.set_defaults(func=cmd_new)
     p = sub.add_parser("import-windows", help="profiles and a set from the files of the Windows software")
@@ -651,7 +773,7 @@ def parser():
     p.add_argument("--name", default="windows", help="name of the set; the profiles are NAME-1 to NAME-3 "
                                                      "(default windows)")
     p.add_argument("-o", "--output", metavar="DIR", help="directory for the profiles and the set (default "
-                                                         "~/.config/mekatronik/profiles and sets)")
+                                                         f"{shown('profiles')} and sets)")
     p.set_defaults(func=cmd_import_windows)
     p = sub.add_parser("list", help="connected keyboards", parents=[verbose])
     p.set_defaults(func=cmd_list)
@@ -669,14 +791,14 @@ def parser():
     writing.add_argument("-y", "--yes", action="store_true", help="accept the warnings without asking")
     writing.add_argument("--no-verify", action="store_true", help="do not read the slot back after writing it")
     p = sub.add_parser("apply", help="write a profile to a slot", parents=[verbose, keyboard, writing, sharing])
-    p.add_argument("profile", help="profile file, or a name in ~/.config/mekatronik/profiles")
+    p.add_argument("profile", help=f"profile file, or a name in {shown('profiles')}")
     p.add_argument("--slot", type=int, choices=PROFILES, required=True, metavar="N")
     p.add_argument("--activate", action="store_true", help="leave the written slot active (default: the slot "
                                                            "active before)")
     p.set_defaults(func=cmd_apply)
     p = sub.add_parser("apply-set", help="write the three slots of a set",
                        parents=[verbose, keyboard, writing, sharing])
-    p.add_argument("set", help="set file, or a name in ~/.config/mekatronik/sets")
+    p.add_argument("set", help=f"set file, or a name in {shown('sets')}")
     p.set_defaults(func=cmd_apply_set)
     p = sub.add_parser("init", help="write the empty profile to the slots that were never written, or to --slot N",
                        parents=[verbose, keyboard, writing])
@@ -701,10 +823,34 @@ def parser():
     group.add_argument("--restore", action="store_true", help="send the lights kept on the computer again")
     p.add_argument("--no-verify", action="store_true", help="do not read the levels back")
     p.set_defaults(func=cmd_light)
+    p = sub.add_parser("driver", help="Windows: the driver the keyboard needs (WinUSB on its interface 1), "
+                                      "or repair it")
+    p.add_argument("-v", "--verbose", action="store_true", help="show the device instance of each keyboard")
+    group = p.add_mutually_exclusive_group()
+    group.add_argument("--repair", action="store_true", help="give WinUSB to the connected keyboards that lack it "
+                                                             "(asks for administrator rights)")
+    group.add_argument("--restore", action="store_true", help="give every keyboard Windows' own driver back (the "
+                                                              "media keys then work without the agent)")
+    group.add_argument("--new-ports", choices=("on", "off"),
+                       help="on: a keyboard plugged into a new USB port gets WinUSB by itself (a scheduled task "
+                            "of the installed program); off: it asks each time")
+    p.add_argument("--all", action="store_true", help="also the USB ports the keyboard is not connected to now")
+    p.set_defaults(func=cmd_driver)
     return ap
 
 
+def utf8_output():
+    """Windows: output that is not a console (a pipe, a file) is encoded with the ANSI code page, which has
+    no Cyrillic, arrows...: UTF-8 instead, so that nothing is lost and nothing fails."""
+    if sys.platform != "win32":
+        return
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and not stream.isatty():
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv=None):
+    utf8_output()
     args = parser().parse_args(argv)
     try:
         return args.func(args)

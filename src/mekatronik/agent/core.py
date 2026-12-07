@@ -20,10 +20,20 @@ from mekatronik.control import lights as control_lights
 from mekatronik.model import lights
 from mekatronik.storage import settings, state
 from mekatronik.storage.profiles import FileError
+from mekatronik.transport import Gone
 
 log = logging.getLogger("mekatronik-agent")
 BACKLIGHT_REST_MS = 300   # a sweep of the backlight key gives a notification per level within a second
 LEVELS = {0: "off", 1: "1", 2: "2", 3: "3", 4: "pulse"}
+
+
+def command_argv(command):
+    """A launch command as kept in the state file -> the argv to run (split as a POSIX shell would,
+    run without one). Windows passes the command line on as it is (agent/win/launch.py)."""
+    argv = shlex.split(command)
+    if not argv:
+        raise ValueError("empty command")
+    return argv
 
 
 def run_detached(argv):
@@ -33,21 +43,24 @@ def run_detached(argv):
 
 
 class Agent:
-    def __init__(self, notify, background, later, locked, run=run_detached, changed=lambda port: None):
+    def __init__(self, notify, background, later, locked, run=run_detached, changed=lambda port: None,
+                 parse=command_argv):
         """notify(title, text, kind=None): a desktop notification (one of a kind replaces the last);
         background(fn, done): fn() in a worker thread, then done(result, error) back in the main loop;
-        later(ms, fn) -> a cancel function; locked() -> is the screen locked (None: cannot tell); run(argv);
+        later(ms, fn) -> a cancel function; locked() -> is the screen locked (None: cannot tell);
+        run(parse(command)) starts a launch command (parse raises ValueError for a bad one);
         changed(port): the active slot or the mode of a keyboard changed (the menu)."""
         self.notify, self.background, self.later, self.locked, self.run = notify, background, later, locked, run
-        self.changed = changed
+        self.changed, self.parse = changed, parse
         self.keyboards = {}       # port -> keyboard (transport interface)
         self.pending = {}         # port -> cancel the waiting backlight adoption
         self.active = {}          # port -> active slot, when known
         self.modes = {}           # port -> "normal" or "game", when known
 
-    def added(self, keyboard):
+    def added(self, keyboard, key=True):
+        """key false: given back after another user's session (Windows), whose backlight key was not ours."""
         self.keyboards[keyboard.port] = keyboard
-        self.restore(keyboard, follow=len(self.keyboards) == 1)
+        self.restore(keyboard, follow=len(self.keyboards) == 1, key=key)
 
         def read():
             mode = keyboard.mode() if hasattr(keyboard, "mode") else None
@@ -84,7 +97,9 @@ class Agent:
             return control_lights.restore(keyboard, key=key)
 
         def done(zones, error):
-            if error:
+            if isinstance(error, Gone):     # unplugged meanwhile: its removal follows, nothing to tell
+                log.info("lights of the keyboard on port %s not sent: %s", keyboard.port, error)
+            elif error:
                 log.warning("lights of the keyboard on port %s: %s", keyboard.port, error)
                 self.notify("MEKA G-Unit", f"Lights not sent: {error}")
             elif zones:
@@ -108,6 +123,12 @@ class Agent:
                 self._adopt_later(keyboard)
         elif kind == "launch":
             self.launch(port, slot, value)
+
+    def mode_known(self, port, mode):
+        """The mode found out, not changed (Windows: the first typing seen): for the menu, no notification."""
+        if port in self.keyboards:
+            self.modes[port] = mode
+            self.changed(port)
 
     def _adopt_later(self, keyboard):
         cancel = self.pending.pop(keyboard.port, None)
@@ -153,10 +174,7 @@ class Agent:
             self.notify("MEKA G-Unit", problem)
             return
         try:
-            argv = shlex.split(command)
-            if not argv:
-                raise ValueError("empty command")
-            self.run(argv)
+            self.run(self.parse(command))
             log.info("launch key %s of slot %s: %s", key, slot, command)
         except (OSError, ValueError) as e:
             message = f"Launch key {key}: cannot run {command!r}: {getattr(e, 'strerror', None) or e}"

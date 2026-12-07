@@ -1,4 +1,5 @@
 """The agent: its logic (core), its source of events (the service), and the program itself."""
+import errno
 import os
 import subprocess
 import sys
@@ -69,6 +70,20 @@ def test_lights_sent_again(setup):
     keyboard.dev.requests.clear()
     agent.session_active()                   # back from another user's session
     assert len(lights_sent(keyboard)) == 4
+
+
+def test_lights_not_sent_to_a_keyboard_gone(setup):
+    # seen on Windows (2026-12-06): VMware took the keyboard away on suspend; the agent's restore at resume
+    # failed with No such device and told the user; the removal and the arrival that follow are enough
+    keyboard, recorder, agent = setup
+    agent.added(keyboard)
+    state.record_lights(keyboard.port, (1, "off", "pulse", "off"), "light")
+    keyboard.dev.errno = errno.ENODEV
+    agent.session_active()
+    assert recorder.notes == []
+    keyboard.failed, keyboard.dev.errno = False, errno.EPIPE    # any other failure is told
+    agent.session_active()
+    assert len(recorder.notes) == 1 and recorder.notes[0].startswith("Lights not sent")
 
 
 def test_moved_keyboard_takes_the_lights_of_its_old_port(setup):
@@ -388,7 +403,7 @@ def test_tray(bus):
                       GLib.Variant("(s)", ("org.kde.StatusNotifierItem",)), "(a{sv})").unpack()[0]
     assert properties["ItemIsMenu"] is True and properties["Menu"] == "/MenuBar"
     assert properties["IconName"] == "Mekatronik-default"
-    assert properties["ToolTip"][3] == "no keyboard"
+    assert properties["ToolTip"][3] == "no keyboard" and properties["Title"] == properties["ToolTip"][2] == "Mekatronik"
 
     def layout():
         reply = call(client, name, "/MenuBar", "com.canonical.dbusmenu", "GetLayout",

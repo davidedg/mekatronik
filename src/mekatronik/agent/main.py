@@ -28,7 +28,8 @@ from mekatronik.storage.profiles import FileError
 from mekatronik.transport import DeviceError
 
 log = logging.getLogger("mekatronik-agent")
-TITLE = "MEKA G-Unit"
+TITLE = "MEKA G-Unit"    # of the notifications: they are about the keyboard
+APP = "Mekatronik"       # of the tray icon: the program, as its tooltip on Windows
 MODES = ("normal", "game")
 APP_ID = "Mekatronik"     # the application: desktop files Mekatronik(.Agent).desktop, icon Mekatronik
 BUS_NAME = "io.github.davidedg.Mekatronik.Agent"   # on the session bus: one agent per session
@@ -76,7 +77,7 @@ class Tray:
         self.icon_problem = None
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="keyboard")
         self.notifications = Notifications(connection, TITLE, notification_icon())
-        self.item = StatusNotifierItem(connection, "mekatronik-agent", TITLE, icon, icon_path)
+        self.item = StatusNotifierItem(connection, "mekatronik-agent", APP, icon, icon_path)
         self.agent = Agent(self.notify, self.background, self.later, session.locked, changed=self.refresh)
         self.source = (DirectSource if direct else ServiceSource)(Handler(self))
         self.refresh()

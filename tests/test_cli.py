@@ -7,8 +7,8 @@ import sys
 
 import pytest
 
+from mekatronik import layouts
 from mekatronik.cli import main
-from mekatronik.layouts import xkb
 
 GOLDEN = pathlib.Path(__file__).parent / "golden"
 
@@ -52,6 +52,18 @@ def test_check_bytes_match_the_capture(capsys):
     assert "0050: 1a 2a 44 46 4a 4c 0b 37 08 0f d8 e0 48 4b 32 38" in out     # F12 = T13, Scroll Lock = Ctrl
     assert "0000: 14 00 69 00 56 20 00 00 00 1b 20 00 1b 00 1e 11" in out
     assert "1a wValue e0e1" in out
+
+
+def test_check_launch_slot_in_key(config, capsys):
+    # T3 launch of slot 3: the key number, or with the slot (3 << 5 | 3); the option over the setting
+    golden = str(GOLDEN / "20261021-075342-apply-p1-retry-f18.toml")
+    last = "0030: 87 00 00 86 00 03 87 00 01 "
+    config.mkdir(parents=True)
+    for setting, option, byte in ((False, [], "03"), (True, [], "63"), (True, ["--no-launch-slot-in-key"], "03"),
+                                  (False, ["--launch-slot-in-key"], "63")):
+        (config / "settings.toml").write_text(f"[keyboard]\nlaunch_slot_in_key = {str(setting).lower()}\n")
+        assert main(["check", golden, "--slot", "3", "--bytes"] + option) == 0
+        assert f"{last}{byte} fd" in capsys.readouterr().out
 
 
 def test_check_shared_macros(capsys):
@@ -106,7 +118,7 @@ def test_keys(capsys):
     assert main(["keys"]) == 0
     out = capsys.readouterr().out
     assert "102nd                0x64   key" in out and "f13                  0x68   target only" in out
-    if xkb.available():
+    if layouts.available():
         assert main(["keys", "--layout", "us"]) == 0
         assert main(["keys", "--layout", "nosuchlayout"]) == 2
 
@@ -188,6 +200,9 @@ def test_monitor(monkeypatch, capsys):
         yield Notification("launch", 13)
         raise KeyboardInterrupt
     monkeypatch.setattr(hidraw, "notifications", notifications)
+    if sys.platform == "win32":          # consumer reports and `04` there
+        from mekatronik.transport import winsources
+        monkeypatch.setattr(winsources, "notifications", lambda keyboard: notifications(keyboard.port))
     keyboards(monkeypatch, fake_with_slots())
     assert main(["monitor"]) == 0
     lines = capsys.readouterr().out.splitlines()
@@ -444,3 +459,109 @@ def test_select_and_mode(monkeypatch, capsys):
     assert main(["select", "3"]) == 0 and fake.active == 3
     assert main(["mode", "game"]) == 0 and fake.mode == 3
     assert main(["mode", "normal"]) == 0 and fake.mode == 1
+
+
+# --- driver (Windows) ---
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the command exists on Windows")
+def test_driver_only_on_windows(capsys):
+    assert main(["driver"]) == 2
+    assert "only on Windows" in capsys.readouterr().err
+
+
+class FakeDriver:
+    """transport/windriver with nodes in memory: repair binds the connected ones, restore all."""
+
+    def __init__(self, *nodes):
+        from mekatronik.transport.windriver import Node
+        self.Node, self.done = Node, []
+        self.list = [Node(f"USB\\VID_060B&PID_5253&MI_01\\{i}", service, f"Port_#000{i}", present)
+                     for i, (service, present) in enumerate(nodes, 1)]
+
+    def nodes(self, present_only=True):
+        return [n for n in self.list if n.present or not present_only]
+
+    def bind(self, instance):
+        if instance.endswith("3"):
+            from mekatronik.transport import DeviceError
+            raise DeviceError("DiInstallDevice failed (error 5)")
+        self.done.append(("bind", instance))
+        return [f"{instance}: WinUsb Device (Microsoft) installed"]
+
+    def restore(self, instance):
+        self.done.append(("restore", instance))
+        return ["pnputil /remove-device: done"]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
+def test_driver_change():
+    from mekatronik.cli.main import EXIT_DEVICE, EXIT_OK, driver_change
+    fake = FakeDriver(("HidUsb", True), ("WINUSB", True), ("WINUSB", False))
+    lines, code = driver_change(fake, repair=True)
+    assert code == EXIT_OK and fake.done == [("bind", fake.list[0].instance)] and "installed" in lines[0]
+    fake.done.clear()
+    lines, code = driver_change(fake, repair=False)            # every WinUSB node, connected or not
+    assert code == EXIT_OK and fake.done == [("restore", fake.list[1].instance), ("restore", fake.list[2].instance)]
+    assert driver_change(FakeDriver(("WINUSB", True)), repair=True)[0] == ["nothing to do: every keyboard has WinUSB"]
+    lines, code = driver_change(FakeDriver(("HidUsb", True), ("HidUsb", True), ("HidUsb", True)), repair=True)
+    assert code == EXIT_DEVICE and "error 5" in lines[-1] and len(lines) == 3
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
+def test_driver_new_ports(monkeypatch, capsys):
+    from xml.dom import minidom
+    from mekatronik.transport import windriver
+    exe = r"C:\Program Files\Mekatronik & more\mekatronik.exe"
+    task = minidom.parseString(windriver._task_xml(exe).encode("utf-16"))
+    text = lambda tag: task.getElementsByTagName(tag)[0].firstChild.data
+    assert text("Command") == exe and text("Arguments") == "driver --repair" and text("UserId") == "S-1-5-18"
+    assert "EventID=410" in text("Subscription") and "'HidUsb'" in text("Subscription")
+    calls = []
+    monkeypatch.setattr(windriver, "run_elevated", lambda *args: calls.append(args) or 0)
+    monkeypatch.setattr(windriver, "is_admin", lambda: True)
+    assert main(["driver", "--new-ports", "on"]) == 3            # a SYSTEM task never runs a development tree
+    assert "only the installed Mekatronik" in capsys.readouterr().err
+    monkeypatch.setattr(windriver, "is_admin", lambda: False)
+    monkeypatch.setattr(windriver, "binds_new_ports", lambda: False)
+    assert main(["driver", "--new-ports", "off"]) == 0 and not calls     # no UAC prompt for nothing
+    assert "nothing to do" in capsys.readouterr().out
+    assert main(["driver", "--new-ports", "on"]) == 0 and calls == [("driver", "--new-ports", "on")]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
+def test_driver_refusals(monkeypatch, capsys):
+    from mekatronik.transport import pipeclient, windriver
+    assert not windriver.vendor_driver()             # the test machines have no maker's software
+    recorded = []                                    # as administrator the reason is kept for who asked
+    monkeypatch.setattr(windriver, "record_error", recorded.append)
+    monkeypatch.setattr(windriver, "is_admin", lambda: True)
+    monkeypatch.setattr(pipeclient, "running", lambda: True)
+    assert main(["driver", "--restore"]) == 3        # the agent holds interface 1: Windows could not give it back
+    assert "quit it first" in capsys.readouterr().err and "quit it first" in recorded.pop()
+    monkeypatch.setattr(windriver, "is_admin", lambda: False)
+    monkeypatch.setattr(pipeclient, "running", lambda: False)
+    monkeypatch.setattr(windriver, "vendor_driver", lambda: True)
+    assert main(["driver", "--repair"]) == 3
+    assert "maker's software is installed" in capsys.readouterr().err
+    from mekatronik.transport import DeviceError, direct
+    with pytest.raises(DeviceError, match="maker's software is installed"):
+        direct.find()
+    assert recorded == []                            # not an administrator: nothing kept
+    import winreg
+
+    def no_key(*args):
+        raise OSError
+    monkeypatch.setattr(winreg, "OpenKey", no_key)
+    assert windriver.failure(3) == "mekatronik driver ended with code 3"     # no reason kept: the code
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
+def test_vendor_driver_package(tmp_path, monkeypatch):
+    # the maker's driver package in the driver store counts; its service left behind after uninstalling does not
+    from mekatronik.transport import windriver
+    (tmp_path / "INF").mkdir()
+    (tmp_path / "INF" / "oem3.inf").write_text("[Version]\nClass=Net\n", encoding="utf-16")
+    monkeypatch.setenv("SystemRoot", str(tmp_path))
+    assert windriver._vendor_infs() == []
+    (tmp_path / "INF" / "oem10.inf").write_text('HKR,,"LowerFilters",0x00010000,"MK1FLTR"\n', encoding="utf-16")
+    assert windriver._vendor_infs() == ["oem10.inf"] and windriver.vendor_driver()
