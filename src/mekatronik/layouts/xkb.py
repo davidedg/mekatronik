@@ -11,17 +11,14 @@ import ctypes
 import re
 from pathlib import Path
 
+from mekatronik.layouts.base import FORMS, Layout as _Base, LayoutError, is_keypad, printable  # noqa: F401
+
 EVDEV_OFFSET = 8
 KEY_LEFTSHIFT = 42
 KEY_RIGHTALT = 100
 KEY_DOWN = 1
 LOG_LEVEL_CRITICAL = 10
-FORMS = ((False, False), (True, False), (False, True), (True, True))  # (shift, altgr)
 RULES = (Path("/usr/share/X11/xkb/rules/evdev.lst"), Path("/usr/share/xkeyboard-config-2/rules/evdev.lst"))
-
-
-class LayoutError(Exception):
-    pass
 
 
 class _RuleNames(ctypes.Structure):
@@ -92,10 +89,6 @@ def names(rules=None):
     return out
 
 
-def is_keypad(code):
-    return code == 55 or 71 <= code <= 83 or code in (96, 98, 117, 121)
-
-
 def split_name(name):
     """'it' or 'de(nodeadkeys)' -> (layout, variant)."""
     m = re.fullmatch(r"\s*([\w-]+)\s*(?:\(\s*([\w-]+)\s*\))?\s*", name)
@@ -104,7 +97,7 @@ def split_name(name):
     return m.group(1), m.group(2) or ""
 
 
-class Layout:
+class Layout(_Base):
     """A layout of the system, limited to the given Linux key codes (the keys the keyboard has)."""
 
     def __init__(self, name, codes):
@@ -121,14 +114,7 @@ class Layout:
             lib.xkb_context_unref(self._ctx)
             raise LayoutError(f"layout {name!r} not found in the system")
         lo, hi = lib.xkb_keymap_min_keycode(self._keymap), lib.xkb_keymap_max_keycode(self._keymap)
-        codes = {c for c in codes if lo <= c + EVDEV_OFFSET <= hi and c not in (KEY_LEFTSHIFT, KEY_RIGHTALT)}
-        self._table = {}
-        for keypad in (False, True):
-            for shift, altgr in FORMS:
-                for code in sorted(c for c in codes if is_keypad(c) == keypad):
-                    char = self.character(code, shift, altgr)
-                    if char and char not in self._table:
-                        self._table[char] = (code, shift, altgr)
+        self._build({c for c in codes if lo <= c + EVDEV_OFFSET <= hi})
 
     def __del__(self):
         lib = _lib
@@ -151,19 +137,4 @@ class Layout:
             c = lib.xkb_state_key_get_utf32(state, code + EVDEV_OFFSET)
         finally:
             lib.xkb_state_unref(state)
-        if c == 0x0D:
-            return "\n"
-        if c == 0x09:
-            return "\t"
-        return "" if c < 0x20 or c == 0x7F else chr(c)
-
-    def strokes(self, text):
-        """Text -> ([(code, shift, altgr), ...], characters that cannot be typed, each once)."""
-        out, missing = [], ""
-        for char in text.replace("\r\n", "\n"):
-            stroke = self._table.get(char)
-            if stroke:
-                out.append(stroke)
-            elif char not in missing:
-                missing += char
-        return out, missing
+        return printable(c)

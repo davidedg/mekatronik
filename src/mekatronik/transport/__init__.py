@@ -9,6 +9,10 @@ class DeviceError(Exception):
     """The keyboard is missing, not accessible, not supported, or did not answer."""
 
 
+class Gone(DeviceError):
+    """The keyboard is not connected any more (unplugged, or taken away by a virtual machine on suspend)."""
+
+
 class Busy(DeviceError):
     """A write refused (stall) or not stored within its limit: the slot can be written again."""
 

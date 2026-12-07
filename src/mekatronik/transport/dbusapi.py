@@ -1,15 +1,12 @@
 """The D-Bus interface of the service (mekatronikd), shared by the service and its client: names,
-introspection, error names, and the conversion of the values (tables travel as bytes).
+introspection, error names; the values are converted by wire.py (tables travel as bytes).
 
 There are no D-Bus properties: their change signal is broadcast, and nothing about the keyboard is sent
 to every process on the bus. Signals go to subscribers only (unicast).
 """
 from gi.repository import GLib
 
-from mekatronik.protocol import requests as rq
-from mekatronik.protocol import tables as tb
-from mekatronik.transport import Busy, DeviceError, NotAnswering, NotAuthorized, UnsupportedFirmware
-from mekatronik.transport.common import SlotRead
+from mekatronik.transport import wire
 
 NAME = "io.github.davidedg.Mekatronik1"
 MANAGER_PATH = "/io/github/davidedg/Mekatronik1"
@@ -62,97 +59,28 @@ ACTIONS = {
     "Subscribe": "monitor",
 }
 
-# error name -> exception raised by the client; ValueError: the service refused the values
-ERRORS = {"Device": DeviceError, "Busy": Busy, "NotAnswering": NotAnswering,
-          "UnsupportedFirmware": UnsupportedFirmware, "NotAuthorized": NotAuthorized,
-          "AuthorizationFailed": NotAuthorized, "Invalid": ValueError}
-MODES = {"normal": rq.MODE_NORMAL, "game": rq.MODE_GAME}
+ERRORS = wire.ERRORS
+MODES = wire.MODES
+zones_out, zones_in, mode_in, slot_in = wire.zones_out, wire.zones_in, wire.mode_in, wire.slot_in
+image_out, image_in, status_out, status_in = wire.image_out, wire.image_in, wire.status_out, wire.status_in
+read_out, read_in = wire.read_out, wire.read_in
 
 
 def error_name(exception):
     """The D-Bus error name for an exception raised while serving a call."""
-    for name in ("Busy", "NotAnswering", "UnsupportedFirmware", "NotAuthorized"):
-        if isinstance(exception, ERRORS[name]):
-            return ERROR + name
-    if isinstance(exception, ValueError):
-        return ERROR + "Invalid"
-    return ERROR + "Device"
+    return ERROR + wire.error_kind(exception)
 
 
 def exception_of(name, message):
     """The exception the client raises for a D-Bus error, or None when it is not one of the service's."""
     if not name.startswith(ERROR):
         return None
-    return ERRORS.get(name[len(ERROR):], DeviceError)(message)
+    return wire.exception_for(name[len(ERROR):], message)
 
 
 def keyboard_path(port):
     """Object path of the keyboard on a USB port: letters and digits kept, anything else _xx (hex)."""
     return KEYBOARD_PATH + "p" + "".join(c if c.isascii() and c.isalnum() else f"_{ord(c):02x}" for c in port)
-
-
-def zones_out(zones):
-    """Light values -> strings ("0".."3", "pulse", "off"), checked."""
-    rq.light_requests(zones)
-    return [str(value) for value in zones]
-
-
-def zones_in(strings):
-    """Strings -> light values, checked (ValueError)."""
-    zones = tuple(int(s) if s in ("0", "1", "2", "3") else s for s in strings)
-    rq.light_requests(zones)
-    return zones
-
-
-def mode_in(mode):
-    if mode not in MODES:
-        raise ValueError(f"mode {mode!r}: normal or game")
-    return MODES[mode]
-
-
-def slot_in(slot):
-    if slot not in rq.PROFILES:
-        raise ValueError(f"slot {slot}")
-    return slot
-
-
-def image_out(image):
-    """A whole profile image -> the arguments of WriteSlot after the slot (matrix, index, data, keymap, iss)."""
-    return (image.matrix, image.index, image.data, image.keymap or b"", image.iss if image.iss is not None else 0)
-
-
-def image_in(matrix, index, data, keymap, iss):
-    """WriteSlot arguments -> a whole profile image, checked as the direct transport writes it (ValueError)."""
-    image = tb.DeviceImage(bytes(matrix), bytes(index), bytes(data), bytes(keymap), iss)
-    total, _ = tb.decode_index(image.index)
-    if len(image.data) != total or len(image.keymap) != tb.KEYMAP_SIZE:
-        raise ValueError("not a whole profile image (data length or key map)")
-    if total > tb.DATA_LIMIT:
-        raise ValueError(f"{total} bytes of macro data, at most {tb.DATA_LIMIT}")
-    return image
-
-
-def status_out(status):
-    """rq.Status -> Status reply values (backlight, zone levels, active profile)."""
-    return (status.backlight, bytes(status.zones), status.profile)
-
-
-def status_in(backlight, zones, profile):
-    return rq.Status(backlight, tuple(zones), profile)
-
-
-def read_out(read):
-    """A SlotRead -> ReadSlot reply values."""
-    if read.image is None:
-        return (read.index, False, b"", b"", b"")
-    return (read.index, True, read.image.matrix, read.image.data, read.image.keymap or b"")
-
-
-def read_in(slot, index, valid, matrix, data, keymap):
-    """ReadSlot reply values -> a SlotRead."""
-    if not valid:
-        return SlotRead(slot, bytes(index), None)
-    return SlotRead(slot, bytes(index), tb.DeviceImage(bytes(matrix), bytes(index), bytes(data), bytes(keymap) or None))
 
 
 def variant(signature, *values):

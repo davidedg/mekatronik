@@ -79,10 +79,10 @@ def _check_iss(profile, iss, slot, report):
         report.error("Instant Shift: at most two modifiers (one for each other slot)")
 
 
-def check_profile(profile, slot=None, iss=None, share=SHARE_AUTO):
+def check_profile(profile, slot=None, iss=None, share=SHARE_AUTO, launch_slot=False):
     """Validate a profile; with no errors, encode it. -> (Report, DeviceImage or None).
     slot: needed to check and encode the Instant Shift with absolute slots; iss: a set's ISS;
-    share: shared macro data (codec)."""
+    share: shared macro data, launch_slot: the slot in launch keys (codec.build_image)."""
     report = Report()
     std_functions = [k for k in profile.keys if isinstance(k, StdKey)]
     if len(std_functions) > tb.SLOT_KEYS:
@@ -141,7 +141,7 @@ def check_profile(profile, slot=None, iss=None, share=SHARE_AUTO):
         return report, None
 
     try:
-        image, _ = build_image(profile, slot, iss, share)
+        image, _ = build_image(profile, slot, iss, share, launch_slot)
     except ValueError as e:
         report.error(str(e))
         return report, None

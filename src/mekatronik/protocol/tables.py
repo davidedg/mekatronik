@@ -56,7 +56,8 @@ EV_KEY = 0x84           # 84 usage 01/00: press/release
 EV_END = 0x86           # 86 00 count
 EV_DELAY = 0x87         # 87 hh ll: delay in units of 50 ms
 DELAY_UNIT_MS = 50
-LAUNCH_MARK = 0xFD      # launch data: key number (from 1), fd
+LAUNCH_MARK = 0xFD      # launch data: number byte (key number from 1, and the slot), fd
+LAUNCH_SLOT_SHIFT, LAUNCH_KEY_MASK = 5, 0x1F
 
 
 def is_dedicated_code(code):
@@ -176,9 +177,17 @@ def single_key_data(usage):
     return bytes([usage, 0, 0])
 
 
-def launch_data(entry):
-    """Data of a launch key: its number counted from 1, then fd."""
-    return bytes([entry + 1, LAUNCH_MARK])
+def launch_data(entry, slot=None):
+    """Data of a launch key: its number byte, then fd. The keyboard sends the number byte back as it is
+    (report `fd nn`; any byte, tried 2026-12-06), so the tool puts the slot in it too: slot << 5 | key
+    number (from 1), and the report tells the slot of a key pressed during an Instant Shift. Without a
+    slot: the key number alone (as the vendor software writes it)."""
+    return bytes([(slot << LAUNCH_SLOT_SHIFT if slot else 0) | (entry + 1), LAUNCH_MARK])
+
+
+def launch_number(byte):
+    """(key number, slot or None) of the number byte of a launch report."""
+    return byte & LAUNCH_KEY_MASK, (byte >> LAUNCH_SLOT_SHIFT) or None
 
 
 def data_blocks(data):

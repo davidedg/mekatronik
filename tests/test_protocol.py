@@ -174,6 +174,7 @@ def test_notifications():
     assert nt.parse_boot_report(h("00 00 45 00 00 00 00 00")) is None
     assert nt.parse_boot_report(h("08 00 00 00 00 00 00 00")) is None
     assert nt.parse_consumer_report(h("fd 03 00 00")) == nt.Notification("launch", 3)
+    assert nt.parse_consumer_report(h("fd 43 00 00")) == nt.Notification("launch", 3, slot=2)   # written by us
     assert nt.parse_consumer_report(h("e2 00 00 00")) is None
     assert nt.parse_consumer_report(h("00 00 00 00")) is None
 

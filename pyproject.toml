@@ -4,31 +4,42 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mekatronik"
-version = "0.1.0"
+version = "0.2.0"
 description = "Program the on-board macros, remaps and profiles of the Thermaltake MEKA G-Unit keyboard"
 readme = "README.md"
 license = "GPL-2.0-only"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
-dependencies = ["tomlkit>=0.13", "pyusb>=1.2"]
+dependencies = [
+    "tomlkit>=0.13",
+    "pyusb>=1.2",
+    "libusb-package>=1.0.26; sys_platform == 'win32'",   # the libusb DLL (Linux: the system's libusb)
+]
 
 [project.optional-dependencies]
-service = ["PyGObject>=3.42"]                  # mekatronikd, and the CLI through it (also needs libgudev)
-agent = ["PyGObject>=3.42"]
+service = ["PyGObject>=3.42; sys_platform == 'linux'"]   # mekatronikd, and the CLI through it (also needs libgudev)
+agent = [
+    "PyGObject>=3.42; sys_platform == 'linux'",
+    "PySide6>=6.5; sys_platform == 'win32' and python_version >= '3.12'",   # the Windows agent is a Qt tray
+    "PySide6>=6.5,!=6.12.*; sys_platform == 'win32' and python_version < '3.12'",
+    # toasts that replace each other and expire (WinRT notifications)
+    "winrt-Windows.UI.Notifications>=3; sys_platform == 'win32'",
+    "winrt-Windows.Data.Xml.Dom>=3; sys_platform == 'win32'",
+]
 gui = [
     "PySide6>=6.5; python_version >= '3.12'",
     "PySide6>=6.5,!=6.12.*; python_version < '3.12'",   # 6.12 on 3.11: refcount error on None (crashes)
-    "PyGObject>=3.42",
+    "PyGObject>=3.42; sys_platform == 'linux'",
 ]
-test = ["pytest", "pytest-qt", "python-dbusmock", "dbus-python"]
+test = ["pytest", "pytest-qt", "python-dbusmock; sys_platform == 'linux'", "dbus-python; sys_platform == 'linux'"]
 
 [project.scripts]
 mekatronik = "mekatronik.cli:main"
 mekatronikd = "mekatronik.service.main:main"
 
 [project.gui-scripts]
-mekatronik-gui = "mekatronik.gui.main:main"
-mekatronik-agent = "mekatronik.agent.main:main"
+mekatronik-gui = "mekatronik.gui:run"
+mekatronik-agent = "mekatronik.agent:run"
 
 [tool.setuptools.packages.find]
 where = ["src"]

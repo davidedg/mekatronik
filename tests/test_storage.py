@@ -1,12 +1,14 @@
 """storage/: profile and set files, paths, the template."""
+import sys
+
 import pytest
 
-from mekatronik.layouts import xkb
+from mekatronik import layouts
 from mekatronik.model import codec
 from mekatronik.model.keys import TKey, parse_key
 from mekatronik.model.profile import Delay, Launch, MacroRef, Press, Release, SingleKey
 from mekatronik.model.validate import check_profile
-from mekatronik.storage import paths, template
+from mekatronik.storage import files, paths, template
 from mekatronik.model.profile import ProfileSet
 from mekatronik.storage.profiles import FileError, dump_profile, dump_set, loads_profile, loads_set
 
@@ -86,8 +88,8 @@ def test_not_toml():
 
 
 def test_text():
-    if not xkb.available():
-        pytest.skip("libxkbcommon not installed")
+    if not layouts.available():
+        pytest.skip("no keyboard layouts on this system (libxkbcommon)")
     text = GAMING.replace('events = "a 50ms b"', 'text = "A<È"\nlayout = "it"')
     p, report = loads_profile(text, "p.toml")
     if report.errors:
@@ -221,6 +223,7 @@ def test_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert settings.get("agent", "launch_when_locked") is False      # no file
     assert settings.get("agent", "icons") == "default"
+    assert settings.get("keyboard", "launch_slot_in_key") is (sys.platform == "win32")   # only Windows needs it
     path = tmp_path / "mekatronik" / "settings.toml"
     path.parent.mkdir()
     path.write_text("[other]\nx = 1\n")
@@ -280,3 +283,53 @@ source = "light"
     assert state.follow("1-2") == [] and path.read_text() == before     # nothing newer: not rewritten
     state.record("1-2", 2, "ok", profile="mine")
     assert state.follow("1-1") == ["slot 2"] and state.slot("1-1", 2)["profile"] == "mine"
+
+
+def test_config_dir_on_windows(monkeypatch, tmp_path):
+    monkeypatch.setattr(paths, "WINDOWS", True)
+    monkeypatch.delenv("XDG_CONFIG_HOME", raising=False)
+    monkeypatch.setenv("APPDATA", str(tmp_path))
+    assert paths.config_dir() == tmp_path / "Mekatronik"
+    assert paths.shown("profiles") == "%APPDATA%\\Mekatronik\\profiles"
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "x"))       # the tests' way: counts there too
+    assert paths.config_dir() == tmp_path / "x" / "mekatronik"
+
+
+def test_replace_tried_again_on_windows(monkeypatch, tmp_path):
+    """Windows: another process may hold the file a moment (antivirus, indexer): the replace waits."""
+    real, calls = files.os.replace, []
+
+    def busy(source, target):
+        calls.append(target)
+        if len(calls) < 3:
+            raise PermissionError(13, "in use")
+        real(source, target)
+
+    monkeypatch.setattr(files.os, "replace", busy)
+    monkeypatch.setattr(files, "REPLACE_WAIT", 0)
+    monkeypatch.setattr(files, "WINDOWS", True)
+    files.write_atomic(tmp_path / "a.toml", "x = 1\n")
+    assert (tmp_path / "a.toml").read_text() == "x = 1\n" and len(calls) == 3
+    monkeypatch.setattr(files, "WINDOWS", False)                          # Linux: no reason to wait
+    calls.clear()
+    with pytest.raises(PermissionError):
+        files.write_atomic(tmp_path / "b.toml", "x = 1\n")
+    assert len(calls) == 1 and list(tmp_path.iterdir()) == [tmp_path / "a.toml"]
+
+
+def test_lock_waits_for_the_other(tmp_path):
+    import threading
+    import time
+    order = []
+
+    def other():
+        with files.locked(tmp_path / "f.lock"):
+            order.append("other")
+
+    with files.locked(tmp_path / "f.lock"):
+        t = threading.Thread(target=other)
+        t.start()
+        time.sleep(0.2)
+        order.append("first")
+    t.join(5)
+    assert order == ["first", "other"]

@@ -183,7 +183,8 @@ def test_write_failures_stop(failure):
         keyboard.select(1)
 
 
-def test_no_access_is_not_retried():
+def test_no_access_is_not_retried(monkeypatch):
+    monkeypatch.setattr(direct, "WINDOWS", False)
     fake = FakeKeyboard({1: image_of(A2)})
     keyboard, _ = opened(fake)
     fake.failures = [errno.EACCES]

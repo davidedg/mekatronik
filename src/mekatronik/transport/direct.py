@@ -1,6 +1,9 @@
 """Direct access to the keyboard with pyusb: vendor control requests on endpoint 0, while usbhid
 keeps the three HID interfaces (no claim, no detach, no configuration change).
 
+On Windows libusb reaches the keyboard only through an interface with the WinUSB driver: interface 1
+(consumer keys) gets it (`mekatronik driver`); the libusb DLL comes from the libusb-package module.
+
 Each request has its own method, and the rules that keep the firmware from hanging are kept here
 (protocol docs: host-to-device/13, 17):
 - nothing but `20` until the firmware is known to be supported;
@@ -30,13 +33,14 @@ its limit, is Busy: once `15` answers again (within RECOVER_S) the whole slot is
 most SLOT_RETRIES times. A timeout or any other failure stops: nothing more is sent.
 """
 import errno
+import sys
 import time
 
 import usb.core
 
 from mekatronik.protocol import requests as rq
 from mekatronik.protocol import tables as tb
-from mekatronik.transport import Busy, DeviceError, NotAnswering, UnsupportedFirmware
+from mekatronik.transport import Busy, DeviceError, Gone, NotAnswering, UnsupportedFirmware
 from mekatronik.transport.common import SlotRead, compare_slot, differing_lights
 
 VENDOR_ID, PRODUCT_ID = 0x060B, 0x5253
@@ -60,25 +64,55 @@ RECOVER_POLL = 0.25
 SLOT_RETRIES = 2
 
 
-def service_running():
-    """Does mekatronikd own the keyboards now? (False without PyGObject or with MEKATRONIK_BUS=none)"""
+WINDOWS = sys.platform == "win32"
+
+
+def owner():
+    """The client module of the program that owns the keyboards when it runs: the service mekatronikd
+    (transport/dbus.py) on Linux, the agent (transport/pipeclient.py) on Windows; None without one
+    (Linux without PyGObject or with MEKATRONIK_BUS=none)."""
+    if WINDOWS:
+        from mekatronik.transport import pipeclient
+        return pipeclient
     try:
         from mekatronik.transport import dbus
     except ImportError:
-        return False
-    return dbus.bus_type() is not None and dbus.running()
+        return None
+    return dbus if dbus.bus_type() is not None else None
 
 
-def find():
-    """The connected keyboards, not opened (nothing is sent to them). Refused while the service runs: two
-    programs sending requests at once could lose or stall them (also the scripts of the project)."""
-    if service_running():
-        raise DeviceError("the service mekatronikd is running: stop it first (systemctl stop mekatronikd), "
-                          "or go through it")
+def service_running():
+    """Does the service mekatronikd (Linux) or the agent (Windows) own the keyboards now?"""
+    client = owner()
+    return client is not None and client.running()
+
+
+def find(check_owner=True):
+    """The connected keyboards, not opened (nothing is sent to them). Refused while the service (Linux)
+    or the agent (Windows) runs: two programs sending requests at once could lose or stall them (also the
+    scripts of the project). check_owner False: the owner itself looking."""
+    if check_owner and service_running():
+        client = owner()
+        raise DeviceError(f"{client.OWNER} is running: {client.STOP_HINT}, or go through it")
+    if WINDOWS:
+        from mekatronik.transport import windriver
+        windriver.check_vendor_driver()
     try:
-        return [Keyboard(dev) for dev in usb.core.find(find_all=True, idVendor=VENDOR_ID, idProduct=PRODUCT_ID)]
+        return [Keyboard(dev) for dev in usb.core.find(find_all=True, idVendor=VENDOR_ID, idProduct=PRODUCT_ID,
+                                                       backend=_backend())]
     except usb.core.NoBackendError:
+        if WINDOWS:
+            raise DeviceError("libusb 1.0 not found: install the Python module libusb-package") from None
         raise DeviceError("libusb 1.0 is not installed (pyusb needs it)") from None
+
+
+def _backend():
+    """The libusb of the libusb-package module when it is installed (Windows), else pyusb's own search."""
+    try:
+        import libusb_package
+    except ImportError:
+        return None
+    return libusb_package.get_libusb1_backend()
 
 
 def port_of(dev):
@@ -103,9 +137,18 @@ class Keyboard:
 
     def _fail(self, request, e):
         self.failed = True
+        if WINDOWS and e.errno == errno.ENOENT:
+            return DeviceError(f"the keyboard on port {self.port} has not got the driver this tool needs (WinUSB on "
+                               "interface 1, e.g. after moving it to another USB port): run "
+                               "'mekatronik driver --repair'")
+        if WINDOWS and e.errno in (errno.EACCES, errno.EPERM, errno.EBUSY):
+            return DeviceError(f"the keyboard on port {self.port} is in use by another program (the Mekatronik "
+                               "agent or the configuration program)")
         if e.errno in (errno.EACCES, errno.EPERM):
             return DeviceError(f"no access to the keyboard on port {self.port}: install the service mekatronikd "
                                "(or, for development, the udev rule linux/udev/70-mekatronik.rules), or run as root")
+        if e.errno == errno.ENODEV:
+            return Gone(f"request {request:02x} failed on port {self.port}: {e}")
         return DeviceError(f"request {request:02x} failed on port {self.port}: {e}. If the keyboard does "
                            "not type any more, unplug it and plug it back")
 

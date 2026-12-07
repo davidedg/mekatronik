@@ -60,6 +60,6 @@ class Tracker:
         if note.kind == "backlight":
             return [Signal("Backlight", "y", (note.value,))]
         if note.kind == "launch":
-            slot = self.shifted or self.base or 0
+            slot = note.slot or self.shifted or self.base or 0     # the report's own slot first
             return [Signal("Launch", "yy", (slot, note.value))]
         return []

@@ -17,6 +17,8 @@ READ_TIMEOUT_MS = 60_000
 NO_TIMEOUT = GLib.MAXINT32   # writes: the service bounds the time on the keyboard (and asks for a password)
 BUSES = {"system": Gio.BusType.SYSTEM, "session": Gio.BusType.SESSION}
 MODE_NAMES = {value: name for name, value in api.MODES.items()}
+OWNER = "the service mekatronikd"
+STOP_HINT = "stop it first (systemctl stop mekatronikd)"
 
 
 def bus_type():

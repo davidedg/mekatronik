@@ -1,8 +1,8 @@
-"""The state file, $XDG_CONFIG_HOME/mekatronik/state.toml: what this tool wrote to each slot of each
-keyboard, and the current lights of each. Keyboards are told apart by USB port (they have no serial
-number); while only one is connected, it takes the newest entries kept under any port (follow), so that
-moving it to another port keeps its lights and launch commands. Only the tool writes it: the CLI, the GUI
-and the agent, each change under a lock (state.toml.lock) from reading to replacing the file, so that
+"""The state file, state.toml in the configuration directory (storage/paths.py): what this tool wrote to
+each slot of each keyboard, and the current lights of each. Keyboards are told apart by USB port (they have
+no serial number); while only one is connected, it takes the newest entries kept under any port (follow), so
+that moving it to another port keeps its lights and launch commands. Only the tool writes it: the CLI, the
+GUI and the agent, each change under a lock (state.toml.lock) from reading to replacing the file, so that
 none loses another's change.
 
     schema = 1
@@ -24,7 +24,6 @@ none loses another's change.
 import contextlib
 import copy
 import datetime
-import fcntl
 from pathlib import Path
 
 import tomlkit
@@ -91,9 +90,7 @@ def _changing():
     """The state file to change: loaded under the lock, written when the block ends without error and
     changed it."""
     path = state_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path.with_name(path.name + ".lock"), "a") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    with files.locked(path.with_name(path.name + ".lock")):
         doc = load()
         before = doc.as_string()
         yield doc

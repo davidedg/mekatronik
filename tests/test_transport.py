@@ -2,6 +2,7 @@
 which profile a slot holds."""
 import errno
 import socket
+import sys
 from pathlib import Path
 
 import pytest
@@ -15,11 +16,13 @@ from mekatronik.protocol import requests as rq
 from mekatronik.protocol import tables as tb
 from mekatronik.protocol.notifications import Notification
 from mekatronik.storage.profiles import load_profile
-from mekatronik.transport import DeviceError, hidraw
+from mekatronik.transport import DeviceError, direct, hidraw
 from mekatronik.transport.direct import Keyboard, UnsupportedFirmware
 
 from fake_keyboard import FakeKeyboard, Hung
 from test_golden import FIXTURES, HERE, captured_image, golden_pairs, load_fixture
+
+linux_only = pytest.mark.skipif(sys.platform != "linux", reason="hidraw: Linux only")
 
 A2 = HERE / "fixtures" / "20261021-075704-apply-a2-gamemode-f14.toml"      # slot 1, 86 bytes
 LONG = HERE / "fixtures" / "20261022-000256-longmacro-f16292.toml"        # slot 2, 5724 bytes
@@ -141,11 +144,22 @@ def test_hang_signs_are_not_sent_again(failure):
         keyboard.active_profile()
 
 
-def test_no_access():
+def test_no_access(monkeypatch):
+    monkeypatch.setattr(direct, "WINDOWS", False)
     fake = FakeKeyboard()
     fake.errno = errno.EACCES
     with pytest.raises(DeviceError, match="udev rule"):
         Keyboard(fake).open()
+
+
+def test_no_access_on_windows(monkeypatch):
+    """Windows: no WinUSB on interface 1 (another port), or another program has it."""
+    monkeypatch.setattr(direct, "WINDOWS", True)
+    for code, message in ((errno.ENOENT, "mekatronik driver --repair"), (errno.EACCES, "in use by another program")):
+        fake = FakeKeyboard()
+        fake.errno = code
+        with pytest.raises(DeviceError, match=message):
+            Keyboard(fake).open()
 
 
 def test_status():
@@ -197,6 +211,14 @@ def test_identify_the_written_profile(golden, fixture):
     assert identify.compare(read.image, profile, fx["slot"]).exact
 
 
+def test_identify_takes_both_launch_forms():
+    # a slot written with the slot in its launch keys (settings launch_slot_in_key) is the same profile
+    profile, _ = load_profile(HERE / "golden" / "20261021-075342-apply-p1-retry-f18.toml")
+    for launch_slot in (False, True):
+        image = build_image(profile, 2, iss={}, launch_slot=launch_slot)[0]
+        assert identify.compare(image.as_read(2), profile, 2).exact
+
+
 def test_identify_tells_profiles_apart():
     read = opened(FakeKeyboard({1: image_of(A2)})).read_slot(1)
     retry, _ = load_profile(HERE / "golden" / "20261021-075342-apply-p1-retry-f18.toml")  # A2 without F12, remap
@@ -229,6 +251,7 @@ def test_identify_empty_profile():
     assert identify.compare(read.image, p, 3) == identify.Match(0, 1, False)
 
 
+@linux_only
 def test_hidraw_nodes(tmp_path):
     devices = tmp_path / "devices" / "1-1.3"
     for name, interface in (("hidraw0", "1-1.3:1.0"), ("hidraw1", "1-1.3:1.1"), ("hidraw2", "1-1.3:1.2"),
@@ -241,6 +264,7 @@ def test_hidraw_nodes(tmp_path):
     assert hidraw.nodes("1-1", tmp_path / "class") == {}
 
 
+@linux_only
 def test_hidraw_reports_only_notifications():
     pairs = {i: socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET) for i in (0, 1)}
     fds = {pairs[i][0].fileno(): hidraw.PARSERS[i] for i in (0, 1)}

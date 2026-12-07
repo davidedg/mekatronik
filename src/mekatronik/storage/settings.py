@@ -1,17 +1,28 @@
-"""The user's settings, $XDG_CONFIG_HOME/mekatronik/settings.toml, written by hand or by the GUI (which
-keeps the comments). A missing file or setting means the default.
+"""The user's settings, settings.toml in the configuration directory (storage/paths.py), written by hand
+or by the GUI (which keeps the comments). A missing file or setting means the default.
 
     [agent]
     launch_when_locked = true    # run launch keys while the screen is locked (default false)
     icons = "electronic1"        # the tray icon: default, darktheme, brighttheme, electronic1
+    mode_from_typing = true      # Windows: the mode as the typing shows it (default false)
     [keyboard]                   # the GUI's (the CLI has its own options)
     layout = "it"                # key legends and text macros; "" = the desktop's
     share = "auto"               # identical macros share their data: auto, always, never
     verify = true                # read a slot back after writing it
+    launch_slot_in_key = true    # launch keys also hold their slot (also the CLI's default; see below)
     active_after = "kept"        # after a write: "kept" (the slot that was active) or "written"
     lights_at_once = false       # send light changes without Apply...
     lights_delay_ms = 600        # ...once they stop changing for this long
+
+launch_slot_in_key: Windows drops the Instant Shift notifications, so the agent cannot tell which
+slot a launch key was pressed in; with the slot written in the key's data (protocol/tables.launch_data)
+the keyboard reports it. Default on for Windows; Linux knows the slot without it (useful there only for
+a keyboard also used on Windows). The vendor software writes the key number alone and runs the
+programs of its own profile files, never the commands of this tool; launch keys written with the slot
+have not been tried with it. Reading a slot accepts both forms.
 """
+import sys
+
 import tomlkit
 from tomlkit.exceptions import TOMLKitError
 
@@ -19,9 +30,9 @@ from mekatronik.storage import files, paths
 from mekatronik.storage.profiles import FileError
 
 DEFAULTS = {
-    "agent": {"launch_when_locked": False, "icons": "default"},
+    "agent": {"launch_when_locked": False, "icons": "default", "mode_from_typing": False},
     "keyboard": {"layout": "", "share": "auto", "verify": True, "active_after": "kept", "lights_at_once": False,
-                 "lights_delay_ms": 600},
+                 "lights_delay_ms": 600, "launch_slot_in_key": sys.platform == "win32"},
 }
 
 

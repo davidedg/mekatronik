@@ -17,7 +17,7 @@ from pathlib import Path
 import tomlkit
 from tomlkit.exceptions import TOMLKitError
 
-from mekatronik.layouts import xkb
+from mekatronik import layouts
 from mekatronik.model import lights
 from mekatronik.model.events import EventSyntaxError, format_events, parse_events
 from mekatronik.model.keys import (POSITIONS, KeyNameError, key_name, parse_key, parse_remap_target, parse_target,
@@ -113,7 +113,7 @@ class _Texts:
     def events(self, text, layout_name):
         layout = self.layouts.get(layout_name)
         if layout is None:
-            layout = self.layouts[layout_name] = xkb.Layout(layout_name, CODE_TO_USAGE)
+            layout = self.layouts[layout_name] = layouts.load(layout_name, CODE_TO_USAGE)
         strokes, missing = layout.strokes(text)
         events = []
         for code, shift, altgr in strokes:
@@ -179,7 +179,7 @@ def loads_profile(text, source="<profile>", texts=None):
             continue
         try:
             events, missing = texts.events(str(spec["text"]), str(layout))
-        except xkb.LayoutError as e:
+        except layouts.LayoutError as e:
             report.error(f"{loc.at(section, 'layout')}: {e}")
             continue
         profile.macros[macro_name] = Macro(events, str(spec["text"]), str(layout), missing)

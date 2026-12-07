@@ -92,11 +92,19 @@ def test_delay_rules():
     assert codec.macro_bytes(parse_events("a 75ms")) == h("84 04 01 84 04 00 87 00 02 86 00 01 87 00 01")
 
 
+def test_launch_number_byte():
+    assert tb.launch_data(2, 2) == h("43 fd") and tb.launch_data(19, 3) == h("74 fd") and tb.launch_data(2) == h("03 fd")
+    assert tb.launch_number(0x43) == (3, 2) and tb.launch_number(0x74) == (20, 3) and tb.launch_number(0x03) == (3, None)
+
+
 def test_build_image_p1():
     image, launches = codec.build_image(profile_p1(), 1)
     assert image.index == h("14 00 69 00 56 | 20 00 00 00 1b | 20 00 1b 00 1e | 11 00 39 00 02"
                             + " 00 00 00 00 00" * 9 + "| 20 00 3b 00 1b" + " 00 00 00 00 00" * 7)
     assert image.data == A_THEN_B + ONE_TWO_3_TIMES + h("03 fd") + A_THEN_B
+    with_slot = codec.build_image(profile_p1(), 1, launch_slot=True)[0]
+    assert with_slot.data == A_THEN_B + ONE_TWO_3_TIMES + h("23 fd") + A_THEN_B    # T3 of slot 1: 1 << 5 | 3
+    assert with_slot.index == image.index
     assert image.matrix[0x5A] == 0xD8 and image.matrix[:0x5A] == tb.DEFAULT_MATRIX[:0x5A]
     assert tb.decode_keymap(image.keymap)[:4] == [(0, 1), (1, 1), (2, 1), (3, 0)]
     assert tb.decode_keymap(image.keymap)[12] == (0xD8, 1)

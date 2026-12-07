@@ -65,10 +65,11 @@ def iss_targets(iss, slot):
     return to[1], to[2]
 
 
-def build_image(profile, slot, iss=None, share=SHARE_AUTO):
+def build_image(profile, slot, iss=None, share=SHARE_AUTO, launch_slot=False):
     """Profile + slot -> (DeviceImage, {launch key number: command}). The profile must be valid.
     iss: the Instant Shift of a set, replacing the profile's. Without a slot, an Instant Shift with
     absolute slots leaves DeviceImage.iss None. share: SHARE_AUTO, SHARE_ALWAYS or SHARE_NEVER.
+    launch_slot: launch keys also hold the slot (protocol/tables.launch_data; settings launch_slot_in_key).
     ValueError if the macro data is too long."""
     matrix = bytearray(tb.DEFAULT_MATRIX)
     for key, usage in profile.remaps.items():
@@ -95,7 +96,7 @@ def build_image(profile, slot, iss=None, share=SHARE_AUTO):
             entries[entry] = (tb.FUNC_SINGLE_KEY, tb.single_key_data(function.usage))
         else:
             repeat = tb.REPEAT_ONCE
-            entries[entry] = (tb.FUNC_LAUNCH, tb.launch_data(entry))
+            entries[entry] = (tb.FUNC_LAUNCH, tb.launch_data(entry, slot if launch_slot else None))
             launches[entry + 1] = function.command
         pairs[entry] = (key_id, repeat)
     unshared = sum(len(chunk) for _, chunk in entries)

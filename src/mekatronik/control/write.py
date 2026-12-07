@@ -62,16 +62,16 @@ def set_jobs(path):
     return pset, jobs, []
 
 
-def check(profile, report, slot, iss, share=SHARE_AUTO):
+def check(profile, report, slot, iss, share=SHARE_AUTO, launch_slot=False):
     """Validate a profile for a slot -> (report with the file's findings, image or None, launch commands)."""
-    extra, image = check_profile(profile, slot=slot, iss=iss, share=share)
+    extra, image = check_profile(profile, slot=slot, iss=iss, share=share, launch_slot=launch_slot)
     report.merge(extra)
     launches = build_image(profile, slot, iss)[1] if image else {}
     return report, image, launches
 
 
-def check_job(job, share=SHARE_AUTO):
-    report, image, launches = check(job.profile, job.report, job.slot, job.iss, share)
+def check_job(job, share=SHARE_AUTO, launch_slot=False):
+    report, image, launches = check(job.profile, job.report, job.slot, job.iss, share, launch_slot)
     return Checked(job, report, None if report.errors else image, launches)
 
 

@@ -13,7 +13,7 @@ import tomllib
 
 import pytest
 
-from mekatronik.layouts import xkb
+from mekatronik import layouts
 from mekatronik.model import codec
 from mekatronik.model.keys import parse_key
 from mekatronik.model.keytable import USAGE_TO_CODE
@@ -136,9 +136,9 @@ def typed_text(events, layout):
 def test_long_macro_types_the_documented_text():
     # recorded in the vendor software: 3 x supercalifragilistichespiralidoso, 1234567890, !, then €
     # with AltGr (left Ctrl + right Alt) and with Ctrl+Alt
-    if not xkb.available():
-        pytest.skip("libxkbcommon not installed")
-    it = xkb.Layout("it", CODE_TO_USAGE)
+    if not layouts.available():
+        pytest.skip("no keyboard layouts on this system (libxkbcommon)")
+    it = layouts.load("it", CODE_TO_USAGE)
     fx = load_fixture(HERE / "fixtures" / "20261022-000256-longmacro-f16292.toml")
     got = codec.decode_image(captured_image(fx), "x", slot=fx["slot"])
     word = "supercalifragilistichespiralidoso"

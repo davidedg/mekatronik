@@ -1,4 +1,6 @@
 """The commented profile file written by `mekatronik new`."""
+import sys
+
 import tomlkit
 
 TEMPLATE = '''\
@@ -13,7 +15,7 @@ name = @NAME@
 #   T1 = { macro = "hello" }                  run a macro once
 #   T2 = { macro = "hello", repeat = 3 }      repeat: 3 (times) | "hold" (while held) | "toggle"
 #   T3 = { key = "f13" }                      type one other key (T keys only: else [remap])
-#   T4 = { launch = "konsole" }               run a program (needs mekatronik running)
+#   T4 = { launch = "@LAUNCH@" }@PAD@run a program (needs the Mekatronik agent running)
 #   f12 = { macro = "hello" }                 a standard key as macro key (Game mode only)
 T1 = { macro = "hello" }
 
@@ -38,4 +40,6 @@ events = "+leftshift h -leftshift e l l o 50ms enter"
 
 
 def render(name, file):
-    return TEMPLATE.replace("@NAME@", tomlkit.item(name).as_string()).replace("@FILE@", file)
+    launch = "notepad.exe" if sys.platform == "win32" else "konsole"
+    return (TEMPLATE.replace("@NAME@", tomlkit.item(name).as_string()).replace("@FILE@", file)
+            .replace("@LAUNCH@", launch).replace("@PAD@", " " * (22 - len(launch))))
