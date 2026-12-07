@@ -1,6 +1,8 @@
-"""The keyboards for the GUI: from the service (or the keyboards themselves with --direct), through the
-same sources as the agent, on GLib's default context (run by Qt's loop). Every request to a keyboard
-runs in one worker thread, one at a time; its result comes back in the GUI thread."""
+"""The keyboards for the GUI: from the service (Linux) or the agent (Windows), or the keyboards themselves
+with --direct, through the same sources as the agent: on Linux on GLib's default context (run by Qt's
+loop), on Windows posted to the GUI thread. Every request to a keyboard runs in one worker thread, one at
+a time; its result comes back in the GUI thread."""
+import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -15,7 +17,20 @@ from mekatronik.protocol.requests import PROFILES
 from mekatronik.storage import state
 from mekatronik.storage.profiles import FileError
 from mekatronik.transport import DeviceError
-from mekatronik.transport.sources import DirectSource, ServiceSource
+
+WINDOWS = sys.platform == "win32"
+
+
+def make_source(direct, handler, post):
+    """The source of keyboards and events (imported only here: Linux's need GLib)."""
+    if WINDOWS:
+        if direct:
+            from mekatronik.transport.winsources import WinDirectSource
+            return WinDirectSource(handler, post)
+        from mekatronik.transport.pipeclient import PipeSource
+        return PipeSource(handler, post)
+    from mekatronik.transport.sources import DirectSource, ServiceSource
+    return (DirectSource if direct else ServiceSource)(handler)
 
 
 @dataclass
@@ -92,6 +107,9 @@ class _Handler:
     def __init__(self, devices):
         self.added, self.removed, self.event = devices.added, devices.removed, devices.keyboard_event
 
+    def mode_known(self, port, mode):        # WinDirectSource
+        self.event(port, "mode", mode)
+
 
 class Devices(QObject):
     """Signals: keyboards (added or removed), updated(port) (something read), failed(title, text)."""
@@ -104,15 +122,17 @@ class Devices(QObject):
     def __init__(self, direct=False):
         super().__init__()
         self.keyboards = {}    # port -> Keyboard
+        self.closed = False    # the window has gone: what the source or a request still posts is dropped
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="keyboard")
-        self._main.connect(lambda fn: fn())
-        self.source = (DirectSource if direct else ServiceSource)(_Handler(self))
+        self._main.connect(lambda fn: None if self.closed else fn())
+        self.source = make_source(direct, _Handler(self), lambda fn, *args: self._main.emit(lambda: fn(*args)))
 
     def start(self):
         """DeviceError when there is no bus, or the service runs and --direct was asked."""
         self.source.start()
 
     def close(self):
+        self.closed = True
         self.source.close()
         self.keyboards.clear()
         self.pool.shutdown(wait=False, cancel_futures=True)

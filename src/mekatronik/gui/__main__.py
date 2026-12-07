@@ -1,5 +1,5 @@
 import sys
 
-from mekatronik.gui.main import main
+from mekatronik.gui import run
 
-sys.exit(main())
+sys.exit(run())

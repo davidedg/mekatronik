@@ -1,15 +1,16 @@
 """The Keyboard tab: the keyboard worked on, its mode, its three slots (what they hold, apply a profile or
 a set, reset), and its lights, changed on the drawing."""
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton,
                                QSizePolicy, QStackedWidget, QToolTip, QVBoxLayout, QWidget)
 
 from mekatronik.control import lights as control_lights
 from mekatronik.control import write as control_write
 from mekatronik.gui import bindings as bd
+from mekatronik.gui.native import WINDOWS
 from mekatronik.gui.widgets import (CATEGORIES, DISABLED, GAME_RED, R, BindingView, Confirm, InfoPopup, KeyboardView,
-                                    chip, dim, font, icon_label, info_button, segmented)
+                                    chip, dim, font, icon_label, info_button, segmented, theme_icon)
 from mekatronik.model import lights as lt
 from mekatronik.protocol.requests import PROFILES
 from mekatronik.storage import paths, settings, state
@@ -152,6 +153,13 @@ class KeyboardPage(QStackedWidget):
         for name, button in self.mode_buttons.items():
             button.clicked.connect(lambda _=False, name=name: self.set_mode(name.lower()))
         left.addWidget(mode)
+        if WINDOWS:       # Windows does not show the mode key to programs (the mode may be out of date)
+            warning = icon_label("dialog-warning", 16)
+            warning.setToolTip("On Windows, Mekatronik is not told when the mode key on the keyboard is pressed: "
+                               "these buttons show the mode last chosen here or in the tray menu, which may be out "
+                               "of date after the key. Click the mode you want to be sure of it.")
+            left.addSpacing(4)
+            left.addWidget(warning)
         left.addStretch()
         views, self.view_buttons = segmented(("Bindings", "Lights"), "Bindings")
         self.view_buttons["Bindings"].setToolTip("What the keys of the active slot do (as read from the keyboard)")
@@ -161,12 +169,12 @@ class KeyboardPage(QStackedWidget):
         right.addStretch()
         self.sent = dim("", False)
         right.addWidget(self.sent)
-        self.apply_set = QPushButton(QIcon.fromTheme("document-send"), "Apply set")
+        self.apply_set = QPushButton(theme_icon("document-send"), "Apply set")
         self.sets_menu = QMenu(self.apply_set)
         self.sets_menu.aboutToShow.connect(self._fill_sets)
         self.apply_set.setMenu(self.sets_menu)
         right.addWidget(self.apply_set)
-        self.apply_button = QPushButton(QIcon.fromTheme("dialog-ok-apply"), "Apply lights")
+        self.apply_button = QPushButton(theme_icon("dialog-ok-apply"), "Apply lights")
         self.apply_button.setToolTip("Send the changed lights to the keyboard")
         self.apply_button.clicked.connect(self.apply_lights)
         right.addWidget(self.apply_button)
@@ -233,7 +241,7 @@ class KeyboardPage(QStackedWidget):
     def show_keyboard(self):
         keyboard = self.keyboard
         if keyboard is None:
-            self.none.setText("No MEKA G-Unit connected." if not self.window.problem else self.window.problem)
+            self.none.setText(self.window.no_keyboard())
             self.setCurrentIndex(0)
             return
         self.setCurrentIndex(1)
@@ -322,7 +330,7 @@ class KeyboardPage(QStackedWidget):
         """Check every slot, ask (with the warnings), then write with the overlay over the window."""
         keyboard = self.keyboard
         share, verify = setting("share"), setting("verify")
-        checked = [control_write.check_job(job, share) for job in jobs]
+        checked = [control_write.check_job(job, share, setting("launch_slot_in_key")) for job in jobs]
         errors = [f"slot {item.job.slot}: {e.message}" for item in checked for e in item.report.errors]
         if errors:
             QMessageBox.warning(self, title, "Nothing was written:\n\n" + "\n".join(errors))

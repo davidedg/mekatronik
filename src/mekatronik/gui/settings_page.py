@@ -1,12 +1,15 @@
 """The Settings tab: what the GUI does with the keyboard, and the agent. Each change is saved at once in
 settings.toml (comments kept)."""
-from PySide6.QtCore import QUrl
-from PySide6.QtGui import QDesktopServices
+import sys
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QDesktopServices, QPalette
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout,
                                QLabel, QMessageBox, QPushButton, QRadioButton, QScrollArea, QSpinBox, QVBoxLayout,
                                QWidget)
 
-from mekatronik.gui import session
+from mekatronik import layouts
+from mekatronik.gui.native import WINDOWS, session
 from mekatronik.gui.widgets import GOOD, WARNING, InfoPopup, info_button
 from mekatronik.storage import paths, settings, state
 from mekatronik.storage.profiles import FileError
@@ -17,12 +20,38 @@ SHARE = [("auto", "Only when the data would exceed 4096 bytes"), ("always", "Alw
 ICONS = [("default", "Follows the desktop theme"), ("darktheme", "For a dark panel"),
          ("brighttheme", "For a bright panel"), ("electronic1", "Electronic")]
 
+_WHY = ("Mekatronik uses only the drivers that come with Windows, which do not pass on the Instant Shift: "
+        "without the slot in the key, a launch key pressed while shifting runs the command of the active slot "
+        "instead of the shifted one. ")
+_COST = ("The setting applies to the next write. Macros, single keys and lights are not affected. Launch keys "
+         "written with the slot have not been tried with the keyboard maker's software.")
+_WIN = ("Recommended to leave enabled. On Windows, the keyboard maker's original software uses a custom filter "
+        "driver. " + _WHY.replace("Mekatronik uses", "Mekatronik instead uses") + _COST)
+LAUNCH_SLOT_NOTE = (_WIN if sys.platform == "win32" else
+                    "Recommended to leave disabled, unless the keyboard is also used on Windows (dual boot): Linux "
+                    "knows the shifted slot without it. On Windows, " + _WHY + _COST)
+
 
 def get(section, name):
     try:
         return settings.get(section, name)
     except FileError:
         return settings.DEFAULTS[section][name]
+
+
+class Note(QLabel):
+    """A wrapped text that asks for the height of all its lines at the width it got: nested in a form row the
+    layouts give it less than that (Breeze: the last line was cut off)."""
+
+    def __init__(self, text):
+        super().__init__(text)
+        self.setWordWrap(True)
+        self.setForegroundRole(QPalette.ColorRole.PlaceholderText)
+        self.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.setMinimumHeight(self.heightForWidth(self.width()))
 
 
 class SettingsPage(QScrollArea):
@@ -77,8 +106,10 @@ class SettingsPage(QScrollArea):
         box = QGroupBox("Keyboard")
         form = QFormLayout(box)
         desktop = session.desktop_layout()
-        form.addRow("Keyboard layout:", self._combo("keyboard", "layout", LAYOUTS,
-                                                    ("", f"The desktop's layout ({desktop})")))
+        # Windows: its own layouts by their Windows names, the user's first (layouts.names)
+        choices = layouts.names() if WINDOWS else LAYOUTS
+        first = f"The layout you type with ({desktop})" if WINDOWS else f"The desktop's layout ({desktop})"
+        form.addRow("Keyboard layout:", self._combo("keyboard", "layout", choices, ("", first)))
         form.addRow("Share identical macros:", self._combo("keyboard", "share", SHARE))
         form.addRow("", self._check("keyboard", "verify", "Read back and compare after writing"))
         after = QVBoxLayout()
@@ -104,6 +135,11 @@ class SettingsPage(QScrollArea):
         row.addWidget(QLabel("without further changes"))
         row.addStretch()
         form.addRow("Lights:", row)
+        launch = QVBoxLayout()      # the note right under its box (a form row of its own left a gap)
+        launch.setSpacing(2)
+        launch.addWidget(self._check("keyboard", "launch_slot_in_key", "Write the slot in launch keys"))
+        launch.addWidget(Note(LAUNCH_SLOT_NOTE))
+        form.addRow("Launch keys:", launch)
         return box
 
     def _system(self):

@@ -112,7 +112,7 @@ def code(key):
 
 
 def legends(layout):
-    """{key id: legend} of the keys whose legend the layout gives (layout: a layouts.xkb.Layout, or None
+    """{key id: legend} of the keys whose legend the layout gives (layout: a layout of layouts.load(), or None
     for the US legends). Letters upper case; other characters as the layout makes them (è stays è)."""
     out = {}
     for key in KEYS:

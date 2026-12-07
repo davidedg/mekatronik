@@ -4,7 +4,7 @@ from PySide6.QtCore import QEvent, QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import (QApplication, QButtonGroup, QDialog, QDialogButtonBox, QFormLayout, QFrame,
                                QHBoxLayout, QLabel, QListWidget, QProgressBar, QPushButton, QSizePolicy,
-                               QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget)
+                               QStyle, QStyledItemDelegate, QToolButton, QVBoxLayout, QWidget)
 
 from mekatronik.gui import geometry as geo
 from mekatronik.model import lights as lt
@@ -40,16 +40,34 @@ def dim(text, wrap=True):
     return label
 
 
+# Names the icon theme may lack (Windows: Qt maps only its own list of names to Segoe Fluent Icons): another
+# theme name, or a standard icon of the style.
+_FALLBACK = {"document-import": "document-open", "edit-rename": "mail-message-new",
+             "document-edit": "mail-message-new", "view-list-details": "format-justify-left",
+             "configure": "document-properties",
+             "dialog-ok": QStyle.StandardPixmap.SP_DialogApplyButton,
+             "dialog-ok-apply": QStyle.StandardPixmap.SP_DialogApplyButton}
+
+
+def theme_icon(name):
+    """QIcon.fromTheme with a fallback for the names the platform's theme does not have."""
+    icon = QIcon.fromTheme(name)
+    if icon.isNull() and name in _FALLBACK:
+        other = _FALLBACK[name]
+        icon = QIcon.fromTheme(other) if isinstance(other, str) else QApplication.style().standardIcon(other)
+    return icon
+
+
 def icon_label(name, size=16):
     label = QLabel()
-    label.setPixmap(QIcon.fromTheme(name).pixmap(size, size))
+    label.setPixmap(theme_icon(name).pixmap(size, size))
     return label
 
 
 def tool(icon, tip, action=None, menu=None):
     """A flat icon button (under a list)."""
     button = QToolButton()
-    button.setIcon(QIcon.fromTheme(icon))
+    button.setIcon(theme_icon(icon))
     button.setToolTip(tip)
     button.setAutoRaise(True)
     if action:
@@ -113,7 +131,7 @@ class TagDelegate(QStyledItemDelegate):
             painter.drawText(box, Qt.AlignmentFlag.AlignCenter, tag)
             right = box.left() - 6
         if warning:
-            QIcon.fromTheme("dialog-warning").paint(painter, int(right - 16), option.rect.center().y() - 8, 16, 16)
+            theme_icon("dialog-warning").paint(painter, int(right - 16), option.rect.center().y() - 8, 16, 16)
         painter.restore()
 
     def sizeHint(self, option, index):
@@ -217,7 +235,7 @@ class InfoPopup(QFrame):
 def info_button(popup):
     """The square "i" button at the top right of a tab."""
     button = QToolButton()
-    button.setIcon(QIcon.fromTheme("help-about"))
+    button.setIcon(theme_icon("help-about"))
     button.setToolTip("Details")
     button.setFixedSize(32, 32)
     button.clicked.connect(lambda: popup.show_under(button))

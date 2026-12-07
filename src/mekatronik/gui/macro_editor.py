@@ -2,15 +2,15 @@
 profile append, a taken name gets -2, -3, ...), and the macro chosen, as Keys (the events, added with the
 picker, as a text, or recorded while the window has the focus) or as Text (typed with a layout)."""
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QIcon, QValidator
+from PySide6.QtGui import QValidator
 from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QCompleter, QDialog, QDialogButtonBox,
                                QFormLayout, QHBoxLayout, QHeaderView, QLabel, QListWidgetItem, QMenu, QMessageBox,
                                QPlainTextEdit, QPushButton, QSpinBox, QStackedWidget, QStyledItemDelegate,
                                QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
+from mekatronik import layouts
 from mekatronik.gui.key_picker import EVDEV_OFFSET, KeyPicker, key_label, usage_of_code
-from mekatronik.gui.widgets import R, WARNING, dim, name_list, segmented, tool
-from mekatronik.layouts import xkb
+from mekatronik.gui.widgets import R, WARNING, dim, name_list, segmented, tool, theme_icon
 from mekatronik.model.events import EventSyntaxError, parse_events
 from mekatronik.model.profile import Delay, MacroRef, Press, Release
 from mekatronik.model.validate import DELAY_MAX_MS
@@ -117,11 +117,11 @@ class DelayDelegate(QStyledItemDelegate):
 
 
 def layout(name):
-    """The xkb layout of a name (kept), or the LayoutError."""
+    """The layout of a name (kept), or the LayoutError."""
     if name not in _layouts:
         try:
-            _layouts[name] = xkb.Layout(name, CODE_TO_USAGE)
-        except xkb.LayoutError as e:
+            _layouts[name] = layouts.load(name, CODE_TO_USAGE)
+        except layouts.LayoutError as e:
             return e
     return _layouts[name]
 
@@ -146,7 +146,7 @@ class TextPanel(QWidget):
         self.layouts.setEditable(True)
         self.layouts.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.layouts.setMinimumWidth(240)
-        for name, description in xkb.names():
+        for name, description in layouts.names():
             self.layouts.addItem(f"{name} — {description}", name)
         completer = QCompleter(self.layouts.model(), self.layouts)
         completer.setFilterMode(Qt.MatchFlag.MatchContains)
@@ -288,7 +288,7 @@ class KeysEditor(QWidget):
         self.set_delay.setEnabled(False)
         actions.addWidget(self.set_delay)
         actions.addSpacing(24)
-        self.record = QPushButton(QIcon.fromTheme("media-record"), "Record")
+        self.record = QPushButton(theme_icon("media-record"), "Record")
         self.record.setCheckable(True)
         self.record.setToolTip("Record the keys pressed while this window has the focus, with their pauses")
         self.record.toggled.connect(self.recording)
@@ -460,7 +460,7 @@ class KeysEditor(QWidget):
         def accepted():
             try:
                 events, _ = text_events(panel.text(), panel.layout_name())
-            except xkb.LayoutError as e:
+            except layouts.LayoutError as e:
                 QMessageBox.warning(self, "Insert a text", str(e))
                 return
             if events:

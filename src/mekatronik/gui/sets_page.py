@@ -6,14 +6,14 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QFileSystemWatcher, Qt, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices, QIcon
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QListWidgetItem, QMessageBox, QSplitter, QStackedWidget, QVBoxLayout, QWidget)
 
 from mekatronik.control import write as control_write
 from mekatronik.gui.keyboard_page import files, setting
 from mekatronik.gui.widgets import (UNCHANGED, InfoPopup, KeyboardView, dim, font, icon_label, info_button,
-                                    name_list, tool)
+                                    name_list, tool, theme_icon)
 from mekatronik.model import lights as lt
 from mekatronik.model.keys import parse_target
 from mekatronik.model.profile import ISS_NEXT, ISS_NONE, ISS_PREV
@@ -307,7 +307,7 @@ class SetsPage(QWidget):
         else:
             text = "No errors: it can be applied (Keyboard › Apply set)"
         icon = "dialog-error" if problems else "dialog-warning" if warnings else "dialog-ok"
-        self.check_icon.setPixmap(QIcon.fromTheme(icon).pixmap(16, 16))
+        self.check_icon.setPixmap(theme_icon(icon).pixmap(16, 16))
         self.check_line.setText(text)
         self.check_line.setToolTip("\n".join(problems + warnings))
 

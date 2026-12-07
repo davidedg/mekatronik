@@ -3,6 +3,7 @@ Delete, Import from a slot or the Windows program's files) and the editor of the
 drawn keyboard and what the chosen key does), Macros, Instant Shift, Check. Changes are made to the file's
 document in memory, keeping the user's comments, and written by Save. Nothing here writes to the keyboard."""
 import shlex
+import subprocess
 import time
 from pathlib import Path
 
@@ -16,12 +17,12 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QComboBox, QDial
 from mekatronik.control import slots as control_slots
 from mekatronik.gui import geometry as geo
 from mekatronik.gui.bindings import bindings, category, found, model_key
-from mekatronik.gui import session
+from mekatronik.gui.native import WINDOWS, session
 from mekatronik.gui.key_picker import KeyButton, key_label
 from mekatronik.gui.keyboard_page import files, setting
 from mekatronik.gui.macro_editor import MacrosTab
 from mekatronik.gui.widgets import (ANOTHER, CATEGORIES, DISABLED, GAME_RED, LAUNCH, MACRO, BindingView,
-                                    InfoPopup, chip, dim, font, icon_label, info_button, name_list, tool)
+                                    InfoPopup, chip, dim, font, icon_label, info_button, name_list, tool, theme_icon)
 from mekatronik.importers import windows
 from mekatronik.model.codec import SHARE_ALWAYS, SHARE_AUTO, SHARE_NEVER, build_image
 from mekatronik.model.keys import StdKey, parse_target
@@ -31,6 +32,9 @@ from mekatronik.model.validate import Report, check_profile
 from mekatronik.protocol import tables as tb
 from mekatronik.storage import edit, paths
 from mekatronik.storage.profiles import FileError, dump_profile, load_profile
+
+LAUNCH_EXAMPLE = ("a command, e.g. notepad.exe C:\\notes.txt" if WINDOWS else
+                  "a command, e.g. konsole --workdir ~/src")
 
 NEW_PROFILE = '# MEKA G-Unit profile (the key names are the Linux ones: see `mekatronik keys`).\nschema = 1\nname = ""\n'
 ISS_CHOICES = (("Nothing", None), ("Next slot", ISS_NEXT), ("Previous slot", ISS_PREV), ("Slot 1", 1),
@@ -114,7 +118,7 @@ class BindingPanel(QGroupBox):
         elif kind == LAUNCH:
             row = QHBoxLayout()
             self.command = QLineEdit()
-            self.command.setPlaceholderText("a command, e.g. konsole --workdir ~/src")
+            self.command.setPlaceholderText(LAUNCH_EXAMPLE)
             self.command.editingFinished.connect(self.command_changed)
             row.addWidget(self.command, 1)
             browse = QPushButton("Browse…")
@@ -243,7 +247,8 @@ class BindingPanel(QGroupBox):
     def browse(self):
         path, _ = QFileDialog.getOpenFileName(self, "A program to run")
         if path:
-            self.command.setText(shlex.quote(path))
+            # quoted as the agent parses it: Windows' rules there, the shell's here
+            self.command.setText(subprocess.list2cmdline([str(Path(path))]) if WINDOWS else shlex.quote(path))
             self.command_changed()
 
 
@@ -341,11 +346,11 @@ class ProfilesPage(QWidget):
         self.bar.currentChanged.connect(self.tabs.setCurrentIndex)
         box.addWidget(self.tabs, 1)
         bottom = QHBoxLayout()
-        self.save_button = QPushButton(QIcon.fromTheme("document-save"), "Save")
+        self.save_button = QPushButton(theme_icon("document-save"), "Save")
         self.save_button.setShortcut("Ctrl+S")
         self.save_button.clicked.connect(self.save)
         bottom.addWidget(self.save_button, 0, Qt.AlignmentFlag.AlignTop)
-        self.revert_button = QPushButton(QIcon.fromTheme("document-revert"), "Revert")
+        self.revert_button = QPushButton(theme_icon("document-revert"), "Revert")
         self.revert_button.setToolTip("Back to the file as saved")
         self.revert_button.clicked.connect(self.revert)
         bottom.addWidget(self.revert_button, 0, Qt.AlignmentFlag.AlignTop)
@@ -608,14 +613,14 @@ class ProfilesPage(QWidget):
         report = self.report
         self.issues.clear()
         for issue in report.errors:
-            self.issues.addItem(QListWidgetItem(QIcon.fromTheme("dialog-error"), issue.message))
+            self.issues.addItem(QListWidgetItem(theme_icon("dialog-error"), issue.message))
         for line in report.warning_lines():
-            self.issues.addItem(QListWidgetItem(QIcon.fromTheme("dialog-warning"), line))
+            self.issues.addItem(QListWidgetItem(theme_icon("dialog-warning"), line))
         if not report.errors and not report.warnings:
-            self.issues.addItem(QListWidgetItem(QIcon.fromTheme("dialog-ok"), "No problems: it can be written."))
+            self.issues.addItem(QListWidgetItem(theme_icon("dialog-ok"), "No problems: it can be written."))
         count = len(report.errors) + len(report.warnings)
         self.bar.setTabText(3, f"Check ({count})" if count else "Check")
-        self.bar.setTabIcon(3, QIcon.fromTheme("dialog-error" if report.errors else "dialog-warning") if count
+        self.bar.setTabIcon(3, theme_icon("dialog-error" if report.errors else "dialog-warning") if count
                             else QIcon())
         size = len(self.image.data) if self.image else None
         for bar, text, limit, note in self.bars:

@@ -4,10 +4,12 @@ import platform
 
 import PySide6
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from mekatronik.gui.widgets import dim, font
+from mekatronik.gui.native import WINDOWS
+from mekatronik.gui.widgets import dim, font, theme_icon
+OWNER = "Mekatronik Agent" if WINDOWS else "the service mekatronikd"
 
 PROJECT = "https://github.com/davidedg/mekatronik"
 PROTOCOL = "https://github.com/davidedg/mekatronik-protocol"
@@ -50,7 +52,7 @@ class AboutPage(QWidget):
         layout.addWidget(self.versions)
         buttons = QHBoxLayout()
         buttons.addStretch()
-        copy = QPushButton(QIcon.fromTheme("edit-copy"), "Copy for a bug report")
+        copy = QPushButton(theme_icon("edit-copy"), "Copy for a bug report")
         copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(self.report()))
         buttons.addWidget(copy)
         about_qt = QPushButton("About Qt")
@@ -66,7 +68,7 @@ class AboutPage(QWidget):
 
     def lines(self):
         lines = [f"mekatronik {version()}", f"Python {platform.python_version()}", f"PySide6 {PySide6.__version__}"]
-        lines.append("through the service mekatronikd" if not self.window.direct else "direct access (--direct)")
+        lines.append(f"through {OWNER}" if not self.window.direct else "direct access (--direct)")
         for keyboard in self.window.devices.keyboards.values():
             lines.append(f"keyboard on port {keyboard.port}: firmware {keyboard.firmware or '?'}")
         lines.append(f"{platform.system()} {platform.release()}, {QGuiApplication.platformName()}")

@@ -6,22 +6,22 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from mekatronik.gui import geometry, session
+from mekatronik import layouts
+from mekatronik.gui import geometry
+from mekatronik.gui.native import WINDOWS, session
 from mekatronik.gui.about_page import AboutPage
 from mekatronik.gui.keyboard_page import KeyboardPage, setting
 from mekatronik.gui.profiles_page import ProfilesPage
 from mekatronik.gui.sets_page import SetsPage
 from mekatronik.gui.settings_page import SettingsPage
-from mekatronik.gui.widgets import GOOD, WARNING, Overlay, dim, font, icon_label, restyle
-from mekatronik.layouts import xkb
-
-SOURCE_ICONS = Path(__file__).resolve().parents[3] / "linux" / "icons" / "hicolor"   # running from the source tree
+from mekatronik.gui.widgets import GOOD, WARNING, Overlay, dim, font, icon_label, restyle, theme_icon
+from mekatronik.storage import paths
 
 
 def app_icon():
     fallback = QIcon()
     for size in (16, 22, 24, 32, 48, 64, 128, 256):
-        path = SOURCE_ICONS / f"{size}x{size}" / "apps" / "Mekatronik.png"
+        path = paths.icons_dir() / f"{size}x{size}" / "apps" / "Mekatronik.png"
         if path.is_file():
             fallback.addFile(str(path))
     return QIcon.fromTheme("Mekatronik", fallback)
@@ -31,8 +31,8 @@ def layout_legends():
     """The legends of the main block in the layout of the settings (the desktop's by default)."""
     name = setting("layout") or session.desktop_layout()
     try:
-        layout = xkb.Layout(name, {c for c in map(geometry.code, geometry.KEYS) if c is not None})
-    except xkb.LayoutError:
+        layout = layouts.load(name, {c for c in map(geometry.code, geometry.KEYS) if c is not None})
+    except layouts.LayoutError:
         layout = None
     return geometry.legends(layout)
 
@@ -42,6 +42,8 @@ class Window(QMainWindow):
         super().__init__()
         self.devices, self.direct = devices, direct
         self.problem = ""
+        self.through_agent = WINDOWS and not direct     # Windows: the keyboards are reached through the agent
+        self.agent_running = False
         self.setWindowTitle("Mekatronik")
         self.agent = session.Agent(connection, self.agent_changed)
         central = QWidget()
@@ -49,6 +51,9 @@ class Window(QMainWindow):
         layout.addLayout(self._header())
         self.banner = self._banner()
         layout.addWidget(self.banner)
+        self.driver_banner = self._driver_banner()       # Windows: the keyboard on a port not set up yet
+        layout.addWidget(self.driver_banner)
+        self.repair = None                               # set by winmain
         self.tabs = QTabWidget()
         self.overlay = Overlay(central)
         self.overlay_stop = self.overlay.stop
@@ -61,7 +66,7 @@ class Window(QMainWindow):
                                   (self.sets_page, "view-list-details", "Sets"),
                                   (self.settings_page, "configure", "Settings"),
                                   (AboutPage(self), "help-about", "About")):
-            self.tabs.addTab(page, QIcon.fromTheme(icon), label)
+            self.tabs.addTab(page, theme_icon(icon), label)
         layout.addWidget(self.tabs, 1)
         self.setCentralWidget(central)
         self.overlay.raise_()
@@ -107,8 +112,13 @@ class Window(QMainWindow):
                              "border-radius: 4px; }")
         row = QHBoxLayout(banner)
         row.addWidget(icon_label("dialog-warning", 22))
-        row.addWidget(QLabel("Mekatronik Agent is not running: launch keys do nothing, and the lights are not sent "
-                             "again when the keyboard is plugged in."), 1)
+        if self.through_agent:
+            text = ("Mekatronik Agent is not running: the keyboard cannot be configured, its media and launch keys "
+                    "do nothing, and the lights are not sent again when it is plugged in.")
+        else:
+            text = ("Mekatronik Agent is not running: launch keys do nothing, and the lights are not sent again when "
+                    "the keyboard is plugged in.")
+        row.addWidget(QLabel(text), 1)
         start = QPushButton("Start it")
         start.clicked.connect(self.start_agent)
         row.addWidget(start)
@@ -117,18 +127,56 @@ class Window(QMainWindow):
         row.addWidget(settings)
         return banner
 
+    def _driver_banner(self):
+        banner = QFrame()
+        banner.setObjectName("driver")
+        banner.setStyleSheet("#driver { background: rgba(246, 116, 0, 40); border: 1px solid rgba(246, 116, 0, 150); "
+                             "border-radius: 4px; }")
+        row = QHBoxLayout(banner)
+        row.addWidget(icon_label("dialog-warning", 22))
+        self.driver_text = QLabel()
+        row.addWidget(self.driver_text, 1)
+        self.driver_button = QPushButton("Set up…")
+        self.driver_button.clicked.connect(lambda: self.repair and self.repair())
+        row.addWidget(self.driver_button)
+        banner.hide()
+        return banner
+
+    def show_driver(self, state):
+        """The driver banner: None (hidden), "waiting" (the bind task should set the port up) or "unbound"."""
+        self.driver_banner.setVisible(state is not None)
+        self.driver_button.setVisible(state == "unbound")
+        self.driver_text.setText(
+            "The keyboard is on a new USB port: Mekatronik is setting it up…" if state == "waiting" else
+            "The keyboard is on a USB port where Mekatronik is not set up yet: setting it up needs an "
+            "administrator (Windows asks).")
+
     def start_agent(self):
         error = self.agent.start()
         if error:
             QMessageBox.warning(self, "Mekatronik Agent", error)
 
     def agent_changed(self, running):
+        self.agent_running = running
         self.banner.setVisible(not running)
         color = GOOD if running else WARNING
         self.agent_state.setText(f'<span style="color:{color.name()}">●</span> Mekatronik Agent '
                                  + ("running" if running else "not running"))
         if hasattr(self, "settings_page"):
             self.settings_page.agent_changed(running)
+        if self.through_agent:
+            self.show_header()
+            self.keyboard_page.show_keyboard()
+
+    def no_keyboard(self, short=False):
+        """Why no keyboard is shown."""
+        if self.problem:
+            return self.problem
+        if self.through_agent and not self.agent_running:
+            return ("keyboard not reachable" if short else
+                    "This program reaches the keyboard through Mekatronik Agent, which is not running: "
+                    "use Start it, above.")
+        return "not connected" if short else "No MEKA G-Unit connected."
 
     def keyboards_changed(self):
         ports = sorted(self.devices.keyboards)
@@ -153,7 +201,7 @@ class Window(QMainWindow):
     def show_header(self):
         keyboard = self.devices.keyboards.get(self.keyboard_page.port)
         if keyboard is None:
-            self.port.setText(self.problem or "not connected")
+            self.port.setText(self.no_keyboard(short=True))
             self.active.setText("")
             return
         port = "" if len(self.devices.keyboards) > 1 else f"Port {keyboard.port} · "
