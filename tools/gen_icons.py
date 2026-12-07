@@ -17,10 +17,15 @@ Icons (APP = Mekatronik, the application id), the tray ones named after the sett
 
 Needs rsvg-convert (librsvg):
     python3 -I tools/gen_icons.py [--out DIR]
+
+windows/Mekatronik.ico (the icon of the Windows programs and of their installer) is made of the application
+icon's PNG files; alone, without rsvg-convert:
+    python3 -I tools/gen_icons.py --ico
 """
 import argparse
 import math
 import pathlib
+import struct
 import subprocess
 
 APP = "Mekatronik"
@@ -28,6 +33,8 @@ SIZES = (16, 22, 24, 32, 48, 64, 128, 256)
 SMALL = (16, 22, 24, 32, 48, 64)  # seen from the front, on the pixel grid
 LIGHT, DARK = "#e3e7ec", "#232629"  # the lines of the line drawings
 OUT = pathlib.Path(__file__).resolve().parent.parent / "linux" / "icons" / "hicolor"
+ICO = pathlib.Path(__file__).resolve().parent.parent / "windows" / f"{APP}.ico"
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 # line widths in pixels: outline, marks, pad radius (on the pixel grid: whole widths, pads centred like the marks)
 WIDTHS = {16: (1, 1, 1.5), 22: (1, 2, 2), 24: (1, 2, 2), 32: (2, 3, 2.5), 48: (2, 3, 3.5), 64: (3, 4, 4),
           128: (4.0, 3.5, 4.5), 256: (6.0, 5.0, 6.5)}
@@ -363,10 +370,26 @@ def icons():
     return out
 
 
+def ico(folder, out):
+    """The application icon's PNG files as one .ico (PNG entries: Windows Vista and later)."""
+    images = [(size, (folder / f"{size}x{size}" / "apps" / f"{APP}.png").read_bytes()) for size in ICO_SIZES]
+    offset = 6 + 16 * len(images)
+    head = struct.pack("<HHH", 0, 1, len(images))
+    for size, data in images:
+        head += struct.pack("<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32, len(data), offset)
+        offset += len(data)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(head + b"".join(data for _, data in images))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", type=pathlib.Path, default=OUT)
+    ap.add_argument("--ico", action="store_true", help=f"only write {ICO.name} from the PNG files there")
     a = ap.parse_args()
+    if a.ico:
+        ico(a.out, ICO)
+        return
     for name, sizes in icons().items():
         scalable = a.out / "scalable" / "apps" / f"{name}.svg"
         scalable.parent.mkdir(parents=True, exist_ok=True)
@@ -380,6 +403,7 @@ def main():
                     continue
                 subprocess.run(["rsvg-convert", "-w", str(size * scale), "-h", str(size * scale), "-o",
                                 str(folder / f"{name}.png")], input=text.encode(), check=True)
+    ico(a.out, ICO)
 
 
 if __name__ == "__main__":

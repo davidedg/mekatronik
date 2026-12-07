@@ -4,7 +4,7 @@
 
 pkgbase=mekatronik
 pkgname=(mekatronik mekatronik-hwdb mekatronik-common mekatronik-cli mekatronik-gui mekatronik-agent)
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Program the on-board macros, remaps, profiles and lights of the Thermaltake MEKA G-Unit keyboard"
 arch=('any')
@@ -14,7 +14,7 @@ makedepends=(python-build python-installer python-setuptools python-wheel)
 checkdepends=(python-pytest python-pytest-qt python-dbusmock python-dbus
               python-tomlkit python-pyusb python-gobject libgudev libxkbcommon xkeyboard-config pyside6)
 source=("$pkgbase-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
-sha256sums=('SKIP')   # no release yet: set at the first tag
+sha256sums=('SKIP')   # set at the tag (docs/PACKAGING.md, Release)
 
 build() {
   cd "$pkgbase-$pkgver"
