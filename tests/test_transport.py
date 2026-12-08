@@ -283,3 +283,17 @@ def test_hidraw_reports_only_notifications():
     for a, b in pairs.values():
         a.close()
         b.close()
+
+
+def test_libusb_of_the_windows_package(tmp_path, monkeypatch):
+    """The Windows package brings the libusb DLL alone: found next to Python's files, nowhere else."""
+    monkeypatch.setattr(direct, "WINDOWS", True)
+    monkeypatch.setattr(sys, "_MEIPASS", str(tmp_path), raising=False)
+    assert direct.bundled_libusb() is None                    # a package without the DLL: the usual search
+    (tmp_path / "libusb-1.0.dll").write_bytes(b"")
+    assert direct.bundled_libusb() == tmp_path / "libusb-1.0.dll"
+    monkeypatch.setattr(direct, "WINDOWS", False)
+    assert direct.bundled_libusb() is None
+    monkeypatch.setattr(direct, "WINDOWS", True)
+    monkeypatch.delattr(sys, "_MEIPASS")
+    assert direct.bundled_libusb() is None                    # from a source tree

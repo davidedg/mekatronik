@@ -95,6 +95,8 @@ jobs:
           $found = (Get-Item "$app\mekatronik.exe").VersionInfo.ProductVersion
           if ($found -ne $env:VERSION) { throw "the installed program says version $found" }
           & "$app\mekatronik.exe" driver -v        # no keyboard here: it says so
+          if (-not (Test-Path "$app\licenses\THIRD-PARTY.txt")) { throw "no licenses folder" }
+          Get-ChildItem "$app\licenses" | Format-Table Name, Length
           Start-Sleep 5
           Get-Process mekatronik-agent -ErrorAction SilentlyContinue | Format-Table Id, SessionId, StartTime
           $p = Start-Process -Wait -PassThru "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"

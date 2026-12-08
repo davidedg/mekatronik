@@ -1,0 +1,56 @@
+Third-party software in the Windows package of Mekatronik {mekatronik}
+======================================================================
+
+Mekatronik itself is under the GNU General Public License version 2 only (GPL-2.0.txt).
+Its Windows package also holds the software listed here, each part under its own licence and none of
+it modified. The Linux packages hold none of it: there it comes from the system.
+
+Source code: the sources of the Qt, Qt for Python and libusb files in this package are at the
+addresses given below. For three years from the day you got this package, its author also sends them
+to anyone who asks at https://github.com/davidedg/mekatronik/issues, for no more than the cost of
+doing so. The source of Mekatronik is at https://github.com/davidedg/mekatronik
+
+Python {python}
+    The interpreter and its standard library (python3*.dll, *.pyd, base_library.zip), with the
+    Microsoft C runtime (VCRUNTIME140*.dll), bzip2 and libffi that come with it.
+    Licence: Python Software Foundation License Version 2, and the further terms for the Windows
+    build, in Python-LICENSE.txt.
+    The OpenSSL libraries that come with Python are left out: Mekatronik does not use the network.
+    https://www.python.org/
+
+Qt and Qt for Python (PySide6, shiboken6) {pyside6}
+    Copyright (C) The Qt Company Ltd. and other contributors.
+    Offered under LGPL-3.0-only, GPL-2.0-only or GPL-3.0-only; used here under GPL-2.0-only
+    (GPL-2.0.txt).
+    Sources, as copies of the projects' own repositories:
+    https://github.com/davidedg/qtbase/tree/v{qt}
+    https://github.com/davidedg/qtsvg/tree/v{qt}
+    https://github.com/davidedg/qtimageformats/tree/v{qt}
+    https://github.com/davidedg/pyside-setup/tree/v{pyside6}
+    The software that Qt itself includes, and its licences:
+    https://doc.qt.io/qt-6/licenses-used-in-qt.html
+
+libusb {libusb} (libusb-1.0.dll)
+    Licence: GNU Lesser General Public License version 2.1 or later (libusb-LGPL-2.1.txt).
+    The DLL is the one the libusb-package project ({libusb_package}) builds from libusb's sources.
+    Sources, as copies of the projects' own repositories:
+    https://github.com/davidedg/libusb/tree/v{libusb}
+    https://github.com/davidedg/libusb-package/tree/v{libusb_package}
+
+PyUSB {pyusb}
+    Licence: BSD (pyusb-LICENSE.txt). https://pypi.org/project/pyusb/
+
+tomlkit {tomlkit}
+    Licence: MIT (tomlkit-LICENSE.txt). https://pypi.org/project/tomlkit/
+
+PyWinRT (winrt-runtime {winrt_runtime} and its winrt-Windows.* modules)
+    Licence: MIT (winrt-LICENSE.txt). https://pypi.org/project/winrt-runtime/
+
+PyInstaller {pyinstaller}
+    The three programs start through PyInstaller's bootloader.
+    Licence: GPL-2.0-or-later, with an exception that lets it carry programs under any licence
+    (PyInstaller-COPYING.txt). https://pyinstaller.org/
+
+Inno Setup
+    The installer and the uninstaller (unins000.exe) are made with Inno Setup, under the Inno Setup
+    License: https://jrsoftware.org/files/is/license.txt
