@@ -4,7 +4,7 @@
 
 pkgbase=mekatronik
 pkgname=(mekatronik mekatronik-hwdb mekatronik-common mekatronik-cli mekatronik-gui mekatronik-agent)
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc="Program the on-board macros, remaps, profiles and lights of the Thermaltake MEKA G-Unit keyboard"
 arch=('any')

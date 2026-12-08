@@ -1,3 +1,10 @@
+mekatronik (0.2.2-1) unstable; urgency=medium
+
+  * mekatronik without a command shows its help; --version on all programs.
+  * The other changes are for Windows only.
+
+ -- Davide Del Grande <delgrande.davide@gmail.com>  Tue, 08 Dec 2026 13:30:00 +0100
+
 mekatronik (0.2.1-1) unstable; urgency=medium
 
   * Changes for Windows only (silent installation); nothing new on Linux.
