@@ -55,13 +55,14 @@ It builds the working tree as it is (no container, no tests: run `python -m pyte
 
 The version is the one of `pyproject.toml`. Nothing is signed.
 
-The installer holds no driver logic: it runs the installed `mekatronik.exe driver --repair`, then
-`--new-ports on` or `off` after its check box, and the uninstaller `--new-ports off` and
-`--restore`. The folder is fixed (`Program Files\Mekatronik`): the task of new USB ports runs
-`mekatronik.exe` as SYSTEM, which is only safe where administrators alone can write.
+The installer holds no driver logic: it runs the installed `mekatronik.exe driver --repair`, and
+the uninstaller `--new-ports off` and `--restore`. The task of new USB ports is turned on in the
+program's settings, never by the installer, and an update leaves it as it is. The folder is fixed
+(`Program Files\Mekatronik`): the task of new USB ports runs `mekatronik.exe` as SYSTEM, which is
+only safe where administrators alone can write.
 The installer writes a log in `%TEMP%` (`Setup Log <date> #<n>.txt`: what each driver step
 printed); the uninstaller does with `unins000.exe /LOG=<file>`. Both run unattended with
-`/VERYSILENT /SUPPRESSMSGBOXES` (the agent is then not started at the end).
+`/VERYSILENT /SUPPRESSMSGBOXES`.
 `windows/Mekatronik.ico` is made by `tools/gen_icons.py` from the PNG icons.
 
 ## Release

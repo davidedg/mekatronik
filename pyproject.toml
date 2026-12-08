@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mekatronik"
-version = "0.2.1"
+version = "0.2.2rc1"
 description = "Program the on-board macros, remaps and profiles of the Thermaltake MEKA G-Unit keyboard"
 readme = "README.md"
 license = "GPL-2.0-only"

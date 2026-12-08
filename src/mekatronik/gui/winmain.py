@@ -12,6 +12,7 @@ import time
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox
 
+from mekatronik import version
 from mekatronik.gui import winsession as session
 from mekatronik.gui.device import Devices
 from mekatronik.gui.window import Window, app_icon
@@ -73,6 +74,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="mekatronik-gui", description="Configure the MEKA G-Unit keyboard.")
     ap.add_argument("--direct", action="store_true", help="without the agent (development; refused while it runs)")
     ap.add_argument("--verbose", action="store_true", help="log what happens")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {version()}")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(name)s: %(message)s")
     app = QApplication(sys.argv[:1])

@@ -3,7 +3,7 @@
 # Test build of the working copy's HEAD in a clean Fedora container: packaging/fedora/build.sh.
 
 Name:           mekatronik
-Version:        0.2.1
+Version:        0.2.2
 Release:        1%{?dist}
 Summary:        Program the Thermaltake MEKA G-Unit keyboard: macros, remaps, profiles, lights
 

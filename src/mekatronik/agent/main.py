@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from gi.repository import Gio, GLib
 
+from mekatronik import version
 from mekatronik.agent import session
 from mekatronik.agent.core import Agent, run_detached
 from mekatronik.transport.sources import DirectSource, ServiceSource
@@ -209,6 +210,7 @@ def main(argv=None):
                                                                          "of the MEKA G-Unit keyboard.")
     ap.add_argument("--direct", action="store_true", help="without the service (development; refused while it runs)")
     ap.add_argument("--verbose", action="store_true", help="log the events")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {version()}")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(name)s: %(message)s")
     try:

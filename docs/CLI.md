@@ -18,8 +18,8 @@ mekatronik import-windows DIR [--layout it]   profiles and a set from the Window
 mekatronik driver [--repair|--restore|--new-ports on|off]   Windows only: the keyboard's driver
 ```
 
-Each command has `--help`. Profiles and sets: [PROFILES.md](PROFILES.md). `driver`:
-[WINDOWS.md](WINDOWS.md#the-driver).
+Without a command it shows this list; `--version` the version. Each command has `--help`.
+Profiles and sets: [PROFILES.md](PROFILES.md). `driver`: [WINDOWS.md](WINDOWS.md#the-driver).
 
 ## Using the keyboard
 

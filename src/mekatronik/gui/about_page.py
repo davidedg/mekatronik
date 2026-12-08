@@ -1,5 +1,4 @@
 """The About tab: what the program is, where it lives, and the versions for a bug report."""
-import importlib.metadata
 import platform
 
 import PySide6
@@ -7,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from mekatronik import version
 from mekatronik.gui.native import WINDOWS
 from mekatronik.gui.widgets import dim, font, theme_icon
 OWNER = "Mekatronik Agent" if WINDOWS else "the service mekatronikd"
@@ -15,11 +15,6 @@ PROJECT = "https://github.com/davidedg/mekatronik"
 PROTOCOL = "https://github.com/davidedg/mekatronik-protocol"
 
 
-def version():
-    try:
-        return importlib.metadata.version("mekatronik")
-    except importlib.metadata.PackageNotFoundError:
-        return "source tree"
 
 
 class AboutPage(QWidget):
