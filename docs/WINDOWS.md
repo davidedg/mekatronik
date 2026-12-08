@@ -7,7 +7,8 @@ Windows 10 (1607 or later) and Windows 11, 64 bit. Tried on Windows 11 24H2 (Eng
 Run `mekatronik-<version>-setup.exe` from the
 [releases](https://github.com/davidedg/mekatronik/releases). It is not signed: Windows may show
 "Windows protected your PC" for a downloaded file (**More info**, then **Run anyway**), and the
-administrator prompt says "Unknown publisher".
+administrator prompt says "Unknown publisher". For the same reason an antivirus may warn about the
+file, or about the programs it installs: compare the file's SHA-256 with the one in the release notes.
 
 The installer:
 
@@ -19,6 +20,12 @@ The installer:
   configuration program, or in Settings > Apps > Startup).
 
 Installing a newer version over an older one closes the running programs first.
+
+A silent installation (`/VERYSILENT /SUPPRESSMSGBOXES`) does the same, new USB ports included
+(`/MERGETASKS=!newports` leaves them out), and starts Mekatronik Agent for the user at the desktop.
+The agent never keeps administrator rights: started with them, it starts itself again without and
+ends. Where nobody is signed in at a desktop (a deployment tool, a service), no agent is started:
+it starts once the user opens **Mekatronik Agent** from the Start menu.
 
 **The keyboard maker's software cannot stay installed.** Its driver sits under the keyboard also
 while that software is closed. Mekatronik then refuses to start and says so: uninstall that

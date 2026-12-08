@@ -25,7 +25,7 @@ from PySide6.QtGui import QAction, QActionGroup, QCursor, QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from mekatronik.agent.core import Agent
-from mekatronik.agent.win import launch, session, toasts, trayicon
+from mekatronik.agent.win import elevation, launch, session, toasts, trayicon
 from mekatronik.agent.win.osd import Osd
 from mekatronik.agent.win.pipeserver import PipeService
 from mekatronik.agent.win.media import MediaKeys
@@ -336,10 +336,23 @@ def main(argv=None):
                                                                         "keys of the MEKA G-Unit keyboard.")
     ap.add_argument("--verbose", action="store_true", help="log the events")
     ap.add_argument("--autostart", choices=("on", "off"), help="start at sign-in or not, then exit")
+    ap.add_argument("--as-user", action="store_true", help=argparse.SUPPRESS)    # started again by itself, below
     args = ap.parse_args(argv)
     _logging(args.verbose)
     if args.autostart:
         autostart.enable(args.autostart == "on")
+        return 0
+    if elevation.system() or not elevation.desktop():
+        log.error("not started: no user's desktop here")
+        return 1
+    if not args.as_user and elevation.elevated():
+        # e.g. started by the installer, itself run from an administrator's console
+        try:
+            elevation.start_as_desktop_user(elevation.own_command("--as-user", *["--verbose"] * args.verbose))
+        except OSError as e:
+            log.error("not started with administrator rights, and not as the desktop's user: %s", e)
+            return 1
+        log.warning("started with administrator rights: started again without, as the desktop's user")
         return 0
     if not session.first_instance():
         session.activate_first()

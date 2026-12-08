@@ -355,3 +355,35 @@ def test_winusb_driver_chosen_by_id():
     assert windriver.pick_driver([("Other", ""), ("WinUsb Device", "")]) == 1        # no ID read: by the name
     assert windriver.pick_driver([("Other", "USB\\X")]) is None and windriver.pick_driver([]) is None
     assert ctypes.sizeof(windriver._DRVDETAIL) == 1584                               # what SetupAPI checks (x64)
+
+
+@windows_only
+def test_agent_does_not_stay_elevated(monkeypatch):
+    from mekatronik.agent.win import elevation, main
+    started = []
+    monkeypatch.setattr(main, "_logging", lambda verbose: None)
+    monkeypatch.setattr(main.session, "first_instance", lambda: pytest.fail("the elevated agent went on"))
+    monkeypatch.setattr(elevation, "system", lambda: False)
+    monkeypatch.setattr(elevation, "desktop", lambda: True)
+    monkeypatch.setattr(elevation, "elevated", lambda: True)
+    monkeypatch.setattr(elevation, "start_as_desktop_user", lambda command: started.append(command))
+    assert main.main(["--verbose"]) == 0
+    assert started == [elevation.own_command("--as-user", "--verbose")]
+
+    def no_desktop(command):
+        raise OSError("no desktop in this session")
+    monkeypatch.setattr(elevation, "start_as_desktop_user", no_desktop)
+    assert main.main([]) == 1
+    monkeypatch.setattr(elevation, "system", lambda: True)       # SYSTEM: never, also when told --as-user
+    assert main.main(["--as-user"]) == 1
+    monkeypatch.setattr(elevation, "system", lambda: False)
+    monkeypatch.setattr(elevation, "desktop", lambda: False)     # a service, ssh
+    assert main.main(["--as-user"]) == 1
+
+
+@windows_only
+def test_elevation_is_read():
+    from mekatronik.agent.win import elevation
+    assert isinstance(elevation.elevated(), bool)
+    assert elevation.system() is False
+    assert isinstance(elevation.desktop(), bool)

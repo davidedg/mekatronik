@@ -60,7 +60,10 @@ Name: "{autoprograms}\Mekatronik"; Filename: "{app}\{#Gui}"; Comment: "Configure
 Name: "{autoprograms}\{#AgentName}"; Filename: "{app}\{#Agent}"; Comment: "The keyboard's media and launch keys, its lights, the tray icon"
 
 [Run]
-Filename: "{app}\{#Agent}"; Description: "Start {#AgentName} (the tray icon; it then starts at every sign-in)"; Flags: postinstall nowait runasoriginaluser skipifsilent
+; Also in a silent installation (winget, an update): the agent sets its start at sign-in the first time it
+; runs, and an update has just ended the running one. Where Setup was started with administrator rights
+; already, runasoriginaluser does nothing: the agent itself then starts again as the desktop's user.
+Filename: "{app}\{#Agent}"; Description: "Start {#AgentName} (the tray icon; it then starts at every sign-in)"; Flags: postinstall nowait runasoriginaluser
 
 [Code]
 function Tool(const Params: String; var Lines: String): Integer;
