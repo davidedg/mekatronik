@@ -3,7 +3,7 @@
 # Test build of the working copy's HEAD in a clean Fedora container: packaging/fedora/build.sh.
 
 Name:           mekatronik
-Version:        0.2.2
+Version:        0.2.3
 Release:        1%{?dist}
 Summary:        Program the Thermaltake MEKA G-Unit keyboard: macros, remaps, profiles, lights
 
@@ -236,6 +236,9 @@ done
 
 
 %changelog
+* Tue Dec 08 2026 Davide Del Grande <delgrande.davide@gmail.com> - 0.2.3-1
+- Changes for Windows only (licences of the bundled software); nothing new on Linux
+
 * Tue Dec 08 2026 Davide Del Grande <delgrande.davide@gmail.com> - 0.2.2-1
 - mekatronik without a command shows its help; --version on the three programs
 - The other changes are for Windows only
