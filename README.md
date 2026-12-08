@@ -103,6 +103,7 @@ Tried on a keyboard with firmware 1.35. The USB protocol, as observed, is docume
 
 ## License
 
-GPL-2.0-only (see [LICENSE](LICENSE)).
+GPL-2.0-only (see [LICENSE](LICENSE)). The Windows package also holds other software, under its own
+licences: [docs/WINDOWS.md](docs/WINDOWS.md#third-party-software).
 
 Not affiliated with Thermaltake. This software was written with AI assistance.

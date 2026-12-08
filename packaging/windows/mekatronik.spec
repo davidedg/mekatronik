@@ -1,10 +1,15 @@
 # PyInstaller: one folder with the three programs (mekatronik.exe with a console, mekatronik-gui.exe and
-# mekatronik-agent.exe without), sharing one _internal. Run by build.ps1 from an environment where
-# mekatronik[agent,gui] is installed (its metadata gives the About page its version).
+# mekatronik-agent.exe without), sharing one _internal, and the folder licenses: the licences of the
+# software the package brings along (licenses\THIRD-PARTY.txt lists it). Run by build.ps1 from an
+# environment where mekatronik[agent,gui] is installed (its metadata gives the About page its version).
+import importlib.metadata
 import pathlib
 import re
+import shutil
+import sys
 
-from PyInstaller.utils.hooks import collect_dynamic_libs, collect_submodules, copy_metadata
+import libusb_package
+from PyInstaller.utils.hooks import collect_submodules, copy_metadata
 
 ROOT = pathlib.Path(SPECPATH).resolve().parents[1]
 HERE = pathlib.Path(SPECPATH)
@@ -39,16 +44,24 @@ analysis = Analysis(
     [str(HERE / launcher) for launcher, _, _ in PROGRAMS.values()],
     pathex=[],
     datas=icons + copy_metadata("mekatronik"),
-    binaries=collect_dynamic_libs("libusb_package"),
+    # the libusb DLL alone, next to Python's files (transport/direct.py looks there): the module that
+    # brings it is under Apache-2.0, which does not go with GPL-2.0-only in one package
+    binaries=[(str(libusb_package.get_library_path()), ".")],
     hiddenimports=collect_submodules("winrt"),
-    excludes=["gi", "dbus", "tkinter", "pytest", "setuptools"],      # Linux only, or never used
+    # Linux only, or never used; and Python's ssl and hashlib-on-OpenSSL, which would bring OpenSSL
+    # (Apache-2.0) along: nothing here uses the network, and hashlib has its own algorithms without it
+    excludes=["gi", "dbus", "tkinter", "pytest", "setuptools", "libusb_package", "ssl", "_ssl", "_hashlib"],
     noarchive=False,
 )
 # Qt parts its plugins drag in and a widgets program never loads (about 40 MB): the software OpenGL
-# renderer, Quick/QML, PDF, the on-screen keyboard, and the plugins that need them
-UNUSED = re.compile(r"(opengl32sw|Qt6Quick|Qt6Qml|Qt6Pdf|Qt6VirtualKeyboard|qpdf|qtvirtualkeyboardplugin)[^\\/]*$",
-                    re.I)
+# renderer, Quick/QML, PDF, the on-screen keyboard, and the plugins that need them; Qt's TLS on OpenSSL
+UNUSED = re.compile(r"(opengl32sw|Qt6Quick|Qt6Qml|Qt6Pdf|Qt6VirtualKeyboard|qpdf|qtvirtualkeyboardplugin|"
+                    r"qopensslbackend)[^\\/]*$", re.I)
 analysis.binaries = [entry for entry in analysis.binaries if not UNUSED.search(entry[0])]
+# what must not be in the package: it has no licence text in the folder licenses, by choice (see excludes)
+for entry in analysis.binaries + analysis.datas:
+    if re.search(r"(libcrypto|libssl)[^\\/]*$|(^|[\\/])libusb_package[\\/]", entry[0], re.I):
+        raise SystemExit(f"not to be packaged: {entry[0]} (from {entry[1]})")
 pyz = PYZ(analysis.pure)
 launchers = {pathlib.Path(launcher).stem for launcher, _, _ in PROGRAMS.values()}
 exes = []
@@ -58,3 +71,39 @@ for name, (launcher, console, description) in PROGRAMS.items():
     exes.append(EXE(pyz, scripts, [], exclude_binaries=True, name=name, console=console, upx=False,
                     icon=str(ROOT / "windows" / "Mekatronik.ico"), version=version_file(name, description)))
 COLLECT(*exes, analysis.binaries, analysis.datas, upx=False, name="mekatronik")
+
+
+def licences(folder):
+    """The folder licenses of the package: the list of what it brings along, with the versions of this
+    build, and each licence text. A text that is not found stops the build."""
+    names = ("mekatronik", "PySide6", "libusb-package", "pyusb", "tomlkit", "winrt-runtime", "pyinstaller")
+    versions = {name.replace("-", "_").lower(): importlib.metadata.version(name) for name in names}
+    versions["python"] = sys.version.split()[0]
+    # the tags of the sources: Qt's as the first three numbers of PySide6's version, libusb's as those of
+    # the module that brings its DLL
+    versions["qt"] = ".".join(versions["pyside6"].split(".")[:3])
+    versions["libusb"] = ".".join(versions["libusb_package"].split(".")[:3])
+    here = HERE / "licenses"
+    texts = {"GPL-2.0.txt": ROOT / "LICENSE",
+             "Python-LICENSE.txt": pathlib.Path(sys.base_prefix) / "LICENSE.txt",       # of the Python that builds
+             "libusb-LGPL-2.1.txt": here / "LGPL-2.1.txt"}
+    for target, name in (("pyusb-LICENSE.txt", "pyusb"), ("tomlkit-LICENSE.txt", "tomlkit"),
+                         ("winrt-LICENSE.txt", "winrt-runtime"), ("PyInstaller-COPYING.txt", "pyinstaller")):
+        found = [file for file in importlib.metadata.files(name)
+                 if ".dist-info" in file.parts[0] and re.match(r"(LICEN[CS]E|COPYING)", file.name)]
+        if len(found) != 1:
+            raise SystemExit(f"licence of {name}: {[str(file) for file in found] or 'not found'}")
+        texts[target] = pathlib.Path(found[0].locate())
+    folder.mkdir(parents=True, exist_ok=True)
+    for target, source in texts.items():
+        if not source.is_file():
+            raise SystemExit(f"licence text not found: {source}")
+        shutil.copyfile(source, folder / target)
+    listed = (here / "THIRD-PARTY.txt").read_text(encoding="utf-8")
+    missing = [target for target in texts if target not in listed]
+    if missing:
+        raise SystemExit(f"THIRD-PARTY.txt does not name {missing}")
+    (folder / "THIRD-PARTY.txt").write_text(listed.format(**versions), encoding="utf-8", newline="\r\n")
+
+
+licences(pathlib.Path(DISTPATH) / "mekatronik" / "licenses")

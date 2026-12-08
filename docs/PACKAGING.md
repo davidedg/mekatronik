@@ -50,7 +50,15 @@ It builds the working tree as it is (no container, no tests: run `python -m pyte
    PyInstaller;
 2. `dist\windows\mekatronik\` with PyInstaller (`mekatronik.spec`): `mekatronik.exe` (console),
    `mekatronik-gui.exe` and `mekatronik-agent.exe`, sharing one `_internal` folder (Python, Qt, the
-   libusb DLL, the icons). Qt parts a widgets program never loads are left out;
+   libusb DLL, the icons). Qt parts a widgets program never loads are left out; so are OpenSSL
+   (with Python's `ssl`) and the `libusb_package` module, both under Apache-2.0: the package takes
+   the libusb DLL alone. The folder `licenses` gets the licences of all that is brought along
+   and `THIRD-PARTY.txt`, the list of it, written from `packaging/windows/licenses/THIRD-PARTY.txt`
+   with the versions of the build. The build stops if a licence text is not found, or if one of
+   the parts left out is there: something new in the package needs its entry in that list.
+   The list offers the sources of the Qt, Qt for Python and libusb files, at the tags of those
+   versions in copies (forks) of their repositories under `github.com/davidedg`: `qtbase`,
+   `qtsvg`, `qtimageformats`, `pyside-setup`, `libusb`, `libusb-package`;
 3. `dist\windows\mekatronik-<version>-setup.exe` with Inno Setup (`mekatronik.iss`).
 
 The version is the one of `pyproject.toml`. Nothing is signed.
