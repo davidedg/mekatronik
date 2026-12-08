@@ -2,7 +2,7 @@
 settings.toml (comments kept)."""
 import sys
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QSignalBlocker, Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QPalette
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QFormLayout, QFrame, QGroupBox, QHBoxLayout,
                                QLabel, QMessageBox, QPushButton, QRadioButton, QScrollArea, QSpinBox, QVBoxLayout,
@@ -27,6 +27,9 @@ _COST = ("The setting applies to the next write. Macros, single keys and lights 
          "written with the slot have not been tried with the keyboard maker's software.")
 _WIN = ("Recommended to leave enabled. On Windows, the keyboard maker's original software uses a custom filter "
         "driver. " + _WHY.replace("Mekatronik uses", "Mekatronik instead uses") + _COST)
+NEW_PORTS_NOTE = ("[Requires Admin] When enabled, a Scheduled Task will be created to automatically reconfigure the "
+                  "WinUSB driver when the keyboard is plugged into a different port. If disabled, the GUI still "
+                  "prompts for the configuration if required.")
 LAUNCH_SLOT_NOTE = (_WIN if sys.platform == "win32" else
                     "Recommended to leave disabled, unless the keyboard is also used on Windows (dual boot): Linux "
                     "knows the shifted slot without it. On Windows, " + _WHY + _COST)
@@ -164,6 +167,15 @@ class SettingsPage(QScrollArea):
         icons = self._combo("agent", "icons", ICONS)
         icons.setToolTip("Applied at once")
         form.addRow("Tray icon:", icons)
+        if WINDOWS:
+            ports = QVBoxLayout()
+            ports.setSpacing(2)
+            self.ports = QCheckBox("Automatically set up keyboard on other USB ports")
+            self.ports.setChecked(session.binds_new_ports())
+            self.ports.toggled.connect(self.new_ports)
+            ports.addWidget(self.ports)
+            ports.addWidget(Note(NEW_PORTS_NOTE))
+            form.addRow("USB ports:", ports)
         self.agent_changed(self.window.agent.running)
         return box
 
@@ -184,3 +196,15 @@ class SettingsPage(QScrollArea):
         except OSError as e:
             QMessageBox.warning(self, "Mekatronik Agent", f"Not changed: {e}")
 
+
+    def new_ports(self, on):
+        """The administrator prompt is waited for off the GUI thread; the box then shows what is true."""
+        self.ports.setEnabled(False)
+
+        def done(refused, error):
+            self.ports.setEnabled(True)
+            with QSignalBlocker(self.ports):
+                self.ports.setChecked(session.binds_new_ports())
+            if error or refused:
+                QMessageBox.warning(self, "Mekatronik", f"Not changed: {error or refused}")
+        self.window.devices.background(lambda: session.set_bind_new_ports(on), done)

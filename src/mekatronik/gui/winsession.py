@@ -13,7 +13,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from mekatronik import layouts
 from mekatronik.storage import winstartup
-from mekatronik.transport import DeviceError, pipeclient
+from mekatronik.transport import DeviceError, pipeclient, windriver
 
 NAME = "io.github.davidedg.Mekatronik.Gui"
 ASFW_ANY = 0xFFFFFFFF
@@ -117,6 +117,20 @@ def starts_at_login():
 
 def set_start_at_login(on):
     winstartup.enable(on)
+
+
+def binds_new_ports():
+    """Does Mekatronik set the keyboard up by itself on a new USB port? (the scheduled task is there)"""
+    return windriver.binds_new_ports()
+
+
+def set_bind_new_ports(on):
+    """Install or remove that task: a UAC prompt, and this waits for it (not for the GUI thread) -> None, or why it was not changed."""
+    try:
+        code = windriver.run_elevated("driver", "--new-ports", "on" if on else "off")
+    except DeviceError as e:
+        return str(e)
+    return None if code == 0 else windriver.failure(code)
 
 
 def desktop_layout():

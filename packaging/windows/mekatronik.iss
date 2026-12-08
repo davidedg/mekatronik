@@ -1,8 +1,9 @@
 ; Inno Setup: the installer of the Windows package (run by build.ps1 after PyInstaller, /DVersion=...).
 ;
-; Per machine, one UAC prompt. The folder is not offered: the optional task of new USB ports runs
+; Per machine, one UAC prompt. The folder is not offered: the optional task of new USB ports (set in the
+; program's settings, never here; an update leaves it as it is, the uninstaller removes it) runs
 ; {app}\mekatronik.exe as SYSTEM, so the program must stay where only administrators write (Program Files).
-; Everything about the driver goes through the installed mekatronik.exe (driver --repair, --new-ports,
+; Everything about the driver goes through the installed mekatronik.exe (driver --repair, --new-ports off,
 ; --restore): the installer holds no driver logic of its own.
 
 #ifndef Version
@@ -44,9 +45,6 @@ CloseApplications=no
 ; the installer logs to %TEMP% (Setup Log <date> #<n>.txt): what the driver steps printed.
 ; The uninstaller logs only when asked: unins000.exe /LOG=<file> (UninstallLogging wrote nothing when tried)
 SetupLogging=yes
-
-[Tasks]
-Name: "newports"; Description: "Set the keyboard up by itself when it is plugged into another &USB port (otherwise Mekatronik asks each time, with an administrator prompt)"; GroupDescription: "USB ports:"
 
 [InstallDelete]
 ; an update leaves nothing of the previous version's libraries behind
@@ -140,13 +138,6 @@ begin
     SuppressibleMsgBox('The keyboard was not set up now:' + #13#10#13#10 + Trim(Lines) + #13#10#13#10 +
                        'Mekatronik offers to set it up when it runs with the keyboard connected.',
                        mbInformation, MB_OK, IDOK);
-  if WizardIsTaskSelected('newports') then
-    Code := Tool('driver --new-ports on', Lines)
-  else
-    Code := Tool('driver --new-ports off', Lines);
-  if Code <> 0 then
-    SuppressibleMsgBox('The set-up of new USB ports could not be changed:' + #13#10#13#10 + Trim(Lines),
-                       mbError, MB_OK, IDOK);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

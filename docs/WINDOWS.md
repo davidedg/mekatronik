@@ -15,14 +15,13 @@ The installer:
 - puts the programs in `C:\Program Files\Mekatronik` and **Mekatronik** (the configuration program)
   and **Mekatronik Agent** in the Start menu;
 - sets the keyboard up on the USB port it is plugged into ([The driver](#the-driver));
-- optionally lets Mekatronik set the keyboard up by itself on every other USB port;
 - starts Mekatronik Agent, which from then on starts at every sign-in (turn that off in the
   configuration program, or in Settings > Apps > Startup).
 
 Installing a newer version over an older one closes the running programs first.
 
-A silent installation (`/VERYSILENT /SUPPRESSMSGBOXES`) does the same, new USB ports included
-(`/MERGETASKS=!newports` leaves them out), and starts Mekatronik Agent for the user at the desktop.
+A silent installation (`/VERYSILENT /SUPPRESSMSGBOXES`) does the same, and starts Mekatronik Agent
+for the user at the desktop.
 The agent never keeps administrator rights: started with them, it starts itself again without and
 ends. Where nobody is signed in at a desktop (a deployment tool, a service), no agent is started:
 it starts once the user opens **Mekatronik Agent** from the Start menu.
@@ -56,8 +55,17 @@ not touched. From then on the media keys are typed by Mekatronik Agent.
 
 Windows remembers that choice **per USB port**. On a port where the keyboard was never set up, the
 configuration program shows **Set up…** and the agent a notification; setting it up needs an
-administrator. With the installer's option (or `driver --new-ports on`), a scheduled task of
-Windows does it by itself, within a few seconds of plugging the keyboard in.
+administrator (UAC prompt). With **Automatically set up keyboard on other USB ports** in the
+Settings tab (or `driver --new-ports on`), a scheduled task of Windows does it by itself, within a
+few seconds of plugging the keyboard in. The task runs the installed `mekatronik.exe driver --repair`
+as SYSTEM; it is off unless you turn it on, an update leaves it as it is, and uninstalling removes
+it.
+
+The task starts when Windows sets a USB port up for the keyboard, which it does once per port.
+So turning the choice on also sets up the keyboard that is connected, and makes Windows forget the
+other ports where it knows the keyboard without WinUSB: they are new ports again the next time the
+keyboard is plugged in. While the choice is on, `driver --repair` as administrator (an update runs
+it) does that forgetting too; `-v` lists the ports.
 
 ```
 mekatronik driver [-v] [--all]       the driver on each USB port, and whether new ports are set up

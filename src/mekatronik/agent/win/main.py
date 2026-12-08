@@ -24,6 +24,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QCursor, QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
+from mekatronik import version
 from mekatronik.agent.core import Agent
 from mekatronik.agent.win import elevation, launch, session, toasts, trayicon
 from mekatronik.agent.win.osd import Osd
@@ -335,6 +336,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(prog="mekatronik-agent", description="Tray icon, notifications, media and launch "
                                                                         "keys of the MEKA G-Unit keyboard.")
     ap.add_argument("--verbose", action="store_true", help="log the events")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {version()}")
     ap.add_argument("--autostart", choices=("on", "off"), help="start at sign-in or not, then exit")
     ap.add_argument("--as-user", action="store_true", help=argparse.SUPPRESS)    # started again by itself, below
     args = ap.parse_args(argv)

@@ -10,6 +10,7 @@ media keys are typed by HidUsb; with it, by the Mekatronik agent.
 - bind(instance): WinUSB on a node, with a device interface for libusb (administrator);
 - restore(instance): forget the node and scan again: Windows gives it HidUsb back (administrator);
 - binds_new_ports(), bind_new_ports(on): the optional task that binds WinUSB by itself on a new USB port
+- forget(instance): a port without the keyboard becomes a new one for Windows (and so for that task)
   (administrator; only the installed program);
 - is_admin(), run_elevated(args): this program again with the given arguments, after the UAC prompt;
 - vendor_driver(): is the keyboard maker's filter driver in the way? (Mekatronik refuses to work beside it.)
@@ -286,6 +287,19 @@ def restore(instance):
     return _pnputil("/remove-device", instance) + _pnputil("/scan-devices")
 
 
+def forget(instance):
+    """Forget an interface-1 node whose keyboard is not connected (administrator) -> lines for the log. The
+    port is then a new one to Windows: it sets the node up again when the keyboard comes, with its event."""
+    if not instance.upper().startswith(PREFIX):
+        raise ValueError(f"not interface 1 of a MEKA G-Unit: {instance}")
+    return _pnputil("/remove-device", instance, "/subtree")      # with the HID device under Windows' own driver
+
+
+def rescan():
+    """Have Windows look for its devices again (administrator) -> lines for the log."""
+    return _pnputil("/scan-devices")
+
+
 def record_error(text):
     """Keep (or with "" forget) why a driver change failed: the program that asked for it is not the
     administrator's and sees nothing of that run but its exit code. Under HKLM: only administrators write it."""
@@ -321,7 +335,9 @@ def binds_new_ports():
 
 def _task_xml(exe):
     """The task: as SYSTEM, at each device that Windows sets up with HidUsb (Kernel-PnP event 410), the
-    installed program binds the connected keyboards that lack WinUSB."""
+    installed program binds the connected keyboards that lack WinUSB. Windows logs that event when it installs
+    a node (a port it sees the keyboard on for the first time), not when the keyboard comes back to a port it
+    knows: see forget()."""
     query = ("<QueryList><Query Id='0' Path='Microsoft-Windows-Kernel-PnP/Configuration'>"
              "<Select Path='Microsoft-Windows-Kernel-PnP/Configuration'>*[System[EventID=410]] and "
              "*[EventData[Data[@Name='ServiceName']='HidUsb']]</Select></Query></QueryList>")

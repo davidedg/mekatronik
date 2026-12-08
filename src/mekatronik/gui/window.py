@@ -149,7 +149,7 @@ class Window(QMainWindow):
         self.driver_text.setText(
             "The keyboard is on a new USB port: Mekatronik is setting it up…" if state == "waiting" else
             "The keyboard is on a USB port where Mekatronik is not set up yet: setting it up needs an "
-            "administrator (Windows asks).")
+            "administrator (UAC prompt).")
 
     def start_agent(self):
         error = self.agent.start()

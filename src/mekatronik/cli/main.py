@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-from mekatronik import layouts
+from mekatronik import layouts, version
 from mekatronik.control import lights as control_lights
 from mekatronik.control import slots as control_slots
 from mekatronik.control import write as control_write
@@ -625,11 +625,19 @@ def cmd_driver(args):
             print("asking for administrator rights...", file=sys.stderr)
             code = windriver.run_elevated("driver", "--new-ports", args.new_ports)
             if code != EXIT_OK:
-                raise DeviceError(f"it could not be changed (code {code})")
+                raise DeviceError(f"it could not be changed: {windriver.failure(code)}")
             print("new USB ports: " + ("set up by Mekatronik itself from now on" if windriver.binds_new_ports()
                                        else "not set up by Mekatronik itself"))
             return EXIT_OK
-        print(windriver.bind_new_ports(args.new_ports == "on"))
+        try:
+            lines = [windriver.bind_new_ports(args.new_ports == "on")]
+        except DeviceError as e:
+            windriver.record_error(str(e))            # for who asked, not an administrator
+            raise
+        windriver.record_error("")
+        if args.new_ports == "on":
+            lines += driver_known_ports(windriver)
+        print("\n".join(lines))
         return EXIT_OK
     if args.repair or args.restore:
         if not windriver.is_admin():
@@ -646,6 +654,10 @@ def cmd_driver(args):
             return EXIT_DEVICE if code != EXIT_OK else EXIT_OK
         lines, code = driver_change(windriver, args.repair)
         windriver.record_error("; ".join(lines) if code != EXIT_OK else "")     # for who asked, not an administrator
+        if args.repair and windriver.binds_new_ports():
+            # also at an update and at each run of the task: the ports it would never be started for
+            forgotten = driver_forget_ports(windriver)
+            lines += forgotten if args.verbose else []
         print("\n".join(lines))
         return code
     return driver_status(windriver, args)
@@ -699,6 +711,54 @@ def driver_change(windriver, repair):
     return lines, code
 
 
+def driver_known_ports(windriver):
+    """As administrator, once the task of new USB ports is installed: Windows makes the task's event when it
+    sets a port up, once per port, so the ports it already set up without WinUSB never start it. A keyboard
+    connected to one gets WinUSB now; the others are forgotten (driver_forget_ports) -> lines.
+    Nothing here undoes the task: what fails is told, and stays for `driver --repair`."""
+    lines = []
+    try:
+        todo = [n for n in windriver.nodes() if not n.bound]
+        vendor = windriver.vendor_driver()
+    except (DeviceError, OSError) as e:
+        lines.append(f"the connected keyboards were not read: {e}")
+        todo = []
+    for node in todo:
+        try:
+            if vendor:
+                lines.append(f"{node.location or node.instance}: not set up, the keyboard maker's software is "
+                             "installed")
+            else:
+                lines += windriver.bind(node.instance)
+        except (DeviceError, OSError) as e:
+            lines.append(f"{node.location or node.instance}: {e}")
+    return lines + driver_forget_ports(windriver)
+
+
+def driver_forget_ports(windriver):
+    """As administrator, while the task of new USB ports is installed: the ports where Windows knows a keyboard
+    that is not connected, without WinUSB, are forgotten. They are new ports again: Windows sets them up at
+    the next plug, and the task runs -> lines. Then Windows looks for its devices once: a keyboard that came
+    in the meantime is found again."""
+    try:
+        stale = [n for n in windriver.nodes(present_only=False) if not n.present and not n.bound]
+    except (DeviceError, OSError) as e:
+        return [f"the USB ports Windows knows were not read: {e}"]
+    lines = []
+    for node in stale:
+        try:
+            windriver.forget(node.instance)
+            lines.append(f"{node.location or node.instance} (not connected): forgotten, a new USB port again")
+        except (DeviceError, OSError) as e:
+            lines.append(f"{node.location or node.instance} (not connected): {e}")
+    if stale:
+        try:
+            windriver.rescan()
+        except (DeviceError, OSError) as e:
+            lines.append(str(e))
+    return lines
+
+
 def cmd_monitor(args):
     keyboard = open_keyboard(args)
     print(f"keyboard on port {keyboard.port}, slot {keyboard.active_profile()} active; Ctrl+C to stop",
@@ -729,7 +789,8 @@ def parser():
                                  description="Program the Thermaltake MEKA G-Unit keyboard (060b:5253).",
                                  epilog="Exit codes: 0 done, 1 invalid file, 2 usage, 3 device, "
                                         "4 warnings not accepted.")
-    sub = ap.add_subparsers(dest="command", required=True, metavar="command")
+    ap.add_argument("--version", action="version", version=f"%(prog)s {version()}")
+    sub = ap.add_subparsers(dest="command", metavar="command")
     verbose = argparse.ArgumentParser(add_help=False)
     verbose.add_argument("-v", "--verbose", action="store_true", help="show the requests sent and the replies "
                                                                        "(through the service: the calls)")
@@ -833,7 +894,8 @@ def parser():
                                                               "media keys then work without the agent)")
     group.add_argument("--new-ports", choices=("on", "off"),
                        help="on: a keyboard plugged into a new USB port gets WinUSB by itself (a scheduled task "
-                            "of the installed program); off: it asks each time")
+                            "of the installed program; the ports Windows knows without WinUSB become new "
+                            "ones); off: it asks each time")
     p.add_argument("--all", action="store_true", help="also the USB ports the keyboard is not connected to now")
     p.set_defaults(func=cmd_driver)
     return ap
@@ -851,7 +913,11 @@ def utf8_output():
 
 def main(argv=None):
     utf8_output()
-    args = parser().parse_args(argv)
+    ap = parser()
+    args = ap.parse_args(argv)
+    if not args.command:          # nothing asked: what can be asked
+        ap.print_help()
+        return EXIT_OK
     try:
         return args.func(args)
     except UsageError as e:

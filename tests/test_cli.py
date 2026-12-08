@@ -474,7 +474,7 @@ class FakeDriver:
 
     def __init__(self, *nodes):
         from mekatronik.transport.windriver import Node
-        self.Node, self.done = Node, []
+        self.Node, self.done, self.vendor = Node, [], False
         self.list = [Node(f"USB\\VID_060B&PID_5253&MI_01\\{i}", service, f"Port_#000{i}", present)
                      for i, (service, present) in enumerate(nodes, 1)]
 
@@ -492,6 +492,17 @@ class FakeDriver:
         self.done.append(("restore", instance))
         return ["pnputil /remove-device: done"]
 
+    def forget(self, instance):
+        self.done.append(("forget", instance))
+        return ["pnputil /remove-device: done"]
+
+    def rescan(self):
+        self.done.append("rescan")
+        return ["pnputil /scan-devices: done"]
+
+    def vendor_driver(self):
+        return self.vendor
+
 
 @pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
 def test_driver_change():
@@ -505,6 +516,46 @@ def test_driver_change():
     assert driver_change(FakeDriver(("WINUSB", True)), repair=True)[0] == ["nothing to do: every keyboard has WinUSB"]
     lines, code = driver_change(FakeDriver(("HidUsb", True), ("HidUsb", True), ("HidUsb", True)), repair=True)
     assert code == EXIT_DEVICE and "error 5" in lines[-1] and len(lines) == 3
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
+def test_new_ports_take_the_known_ports(monkeypatch, capsys):
+    # Windows makes its event once per port: turning the task on binds the keyboard that is connected and
+    # makes new ports again of the others that lack WinUSB; the ports with WinUSB are left alone
+    from mekatronik.cli.main import driver_forget_ports, driver_known_ports
+    from mekatronik.transport import windriver
+    fake = FakeDriver(("HidUsb", True), ("HidUsb", False), ("HidUsb", True), ("WINUSB", True), ("WINUSB", False))
+    lines = driver_known_ports(fake)
+    assert fake.done == [("bind", fake.list[0].instance), ("forget", fake.list[1].instance), "rescan"]
+    assert "installed" in lines[0] and "error 5" in lines[1]     # told, and left for driver --repair
+    assert "Port_#0002 (not connected): forgotten" in lines[2] and len(lines) == 3
+    fake.done.clear()
+    fake.vendor = True                                           # the maker's driver: no WinUSB under it
+    lines = driver_known_ports(fake)
+    assert fake.done == [("forget", fake.list[1].instance), "rescan"] and "maker's software" in lines[0]
+    fake = FakeDriver(("WINUSB", True), ("HidUsb", True))
+    assert driver_forget_ports(fake) == [] and not fake.done     # nothing forgotten: Windows is not asked to look
+    with pytest.raises(ValueError):
+        windriver.forget("USB\\VID_046D&PID_C31C\\1")             # only the keyboard's interface 1
+    # the commands, as administrator: after the task when turning it on; with --repair while it is on
+    monkeypatch.setattr(windriver, "is_admin", lambda: True)
+    monkeypatch.setattr(windriver, "record_error", lambda text: None)
+    monkeypatch.setattr(windriver, "bind_new_ports", lambda on: "task " + ("on" if on else "off"))
+    fake = FakeDriver(("HidUsb", False))
+    for name in ("nodes", "forget", "rescan", "bind", "vendor_driver"):
+        monkeypatch.setattr(windriver, name, getattr(fake, name))
+    assert main(["driver", "--new-ports", "off"]) == 0 and not fake.done
+    assert main(["driver", "--new-ports", "on"]) == 0 and fake.done == [("forget", fake.list[0].instance), "rescan"]
+    assert capsys.readouterr().out.splitlines()[-2:] == ["task on", "Port_#0001 (not connected): forgotten, "
+                                                         "a new USB port again"]
+    fake.done.clear()
+    monkeypatch.setattr(windriver, "binds_new_ports", lambda: False)
+    assert main(["driver", "--repair"]) == 3 and not fake.done   # the task is off: the ports are left as they are
+    monkeypatch.setattr(windriver, "binds_new_ports", lambda: True)
+    capsys.readouterr()
+    assert main(["driver", "--repair"]) == 3 and fake.done == [("forget", fake.list[0].instance), "rescan"]
+    assert capsys.readouterr().out.splitlines() == ["no MEKA G-Unit connected"]      # an installer shows this
+    assert main(["driver", "--repair", "-v"]) == 3 and "forgotten" in capsys.readouterr().out
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
@@ -565,3 +616,36 @@ def test_vendor_driver_package(tmp_path, monkeypatch):
     assert windriver._vendor_infs() == []
     (tmp_path / "INF" / "oem10.inf").write_text('HKR,,"LowerFilters",0x00010000,"MK1FLTR"\n', encoding="utf-16")
     assert windriver._vendor_infs() == ["oem10.inf"] and windriver.vendor_driver()
+
+
+def test_no_command_shows_the_help(capsys):
+    assert main([]) == 0                             # nothing asked is no mistake: what can be asked
+    out = capsys.readouterr().out
+    assert out.startswith("usage: mekatronik") and "driver" in out
+    with pytest.raises(SystemExit) as stop:
+        main(["--version"])
+    assert stop.value.code == 0 and capsys.readouterr().out.startswith("mekatronik ")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="windriver: Windows only")
+def test_new_ports_failure_is_kept(monkeypatch, capsys):
+    from mekatronik.transport import DeviceError, windriver
+    recorded = []
+    monkeypatch.setattr(windriver, "record_error", recorded.append)
+    monkeypatch.setattr(windriver, "is_admin", lambda: True)
+
+    def refuse(on):
+        raise DeviceError("only the installed Mekatronik can set up new USB ports by itself")
+    monkeypatch.setattr(windriver, "bind_new_ports", refuse)
+    assert main(["driver", "--new-ports", "on"]) == 3
+    assert recorded == ["only the installed Mekatronik can set up new USB ports by itself"]
+    monkeypatch.setattr(windriver, "bind_new_ports", lambda on: "new USB ports: not set up by Mekatronik itself")
+    assert main(["driver", "--new-ports", "off"]) == 0 and recorded[-1] == ""     # the old reason is forgotten
+    # who is not an administrator is told the reason the elevated run kept
+    monkeypatch.setattr(windriver, "is_admin", lambda: False)
+    monkeypatch.setattr(windriver, "binds_new_ports", lambda: False)
+    monkeypatch.setattr(windriver, "run_elevated", lambda *args: 3)
+    monkeypatch.setattr(windriver, "failure", lambda code: "the task was not created")
+    capsys.readouterr()
+    assert main(["driver", "--new-ports", "on"]) == 3
+    assert "the task was not created" in capsys.readouterr().err
