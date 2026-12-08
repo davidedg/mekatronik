@@ -1,5 +1,6 @@
 # The Windows installer of a release, built by GitHub from the tag and attached to a draft release.
 # Runs when a tag vX.Y.Z is pushed, or by hand for an existing tag (Actions > Release > Run workflow).
+# A tag as vX.Y.ZrcN (pyproject.toml says X.Y.ZrcN) gives a pre-release, to try an installer before the release.
 # The draft is published by hand, after the installer was tried (docs/PACKAGING.md, Release).
 #
 # The sources, mekatronik.spec and mekatronik.iss are the tag's; build.ps1, constraints.txt and the release
@@ -81,7 +82,10 @@ jobs:
         run: |
           $setup = "src\dist\windows\mekatronik-$env:VERSION-setup.exe"
           $log = Join-Path $env:RUNNER_TEMP "setup.log"
-          $p = Start-Process -Wait -PassThru $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log"
+          # no -Wait: it would wait for the agent too, which the installer starts and which stays
+          $p = Start-Process -PassThru $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/LOG=$log"
+          $null = $p.Handle
+          if (-not $p.WaitForExit(600000)) { $p.Kill(); throw "the installer did not end" }
           Get-Content $log | Select-String "mekatronik driver"
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
           $app = "$env:ProgramFiles\Mekatronik"
@@ -91,6 +95,8 @@ jobs:
           $found = (Get-Item "$app\mekatronik.exe").VersionInfo.ProductVersion
           if ($found -ne $env:VERSION) { throw "the installed program says version $found" }
           & "$app\mekatronik.exe" driver -v        # no keyboard here: it says so
+          Start-Sleep 5
+          Get-Process mekatronik-agent -ErrorAction SilentlyContinue | Format-Table Id, SessionId, StartTime
           $p = Start-Process -Wait -PassThru "$app\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
           if ($p.ExitCode -ne 0) { throw "the uninstaller ended with $($p.ExitCode)" }
           Start-Sleep 3
@@ -113,7 +119,11 @@ jobs:
             # a release of this tag exists already: only its file is replaced
             gh release upload $env:TAG $setup --clobber -R $env:GITHUB_REPOSITORY
           } else {
-            gh release create $env:TAG $setup --draft --verify-tag --title "Mekatronik $env:VERSION" --notes-file $notes -R $env:GITHUB_REPOSITORY
+            # a version as 0.2.1rc1 is a pre-release: never the "Latest" one
+            $create = @("release", "create", $env:TAG, $setup, "--draft", "--verify-tag", "--title", "Mekatronik $env:VERSION",
+                        "--notes-file", $notes, "-R", $env:GITHUB_REPOSITORY)
+            if ($env:VERSION -match '\d(a|b|rc)\d+$') { $create += "--prerelease" }
+            gh @create
           }
           if ($LASTEXITCODE -ne 0) { throw "gh release ended with $LASTEXITCODE" }
           "mekatronik-$env:VERSION-setup.exe sha256 $hash" >> $env:GITHUB_STEP_SUMMARY

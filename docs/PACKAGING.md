@@ -92,6 +92,8 @@ printed); the uninstaller does with `unins000.exe /LOG=<file>`. Both run unatten
    versions of `packaging/windows/constraints.txt`, installs and removes it once, and attaches it to
    a **draft** release with the notes of `packaging/release-notes/X.Y.Z.md` and its SHA-256. Try the
    installer of the draft with a keyboard, then publish the draft.
+   To try an installer from a public address before the release (a package manager's manifest), tag
+   a commit whose `pyproject.toml` says `X.Y.ZrcN` as `vX.Y.ZrcN`: the draft is then a pre-release.
 7. On `dev`, the next version: `Version` in the spec, `pkgver` in the PKGBUILD (`sha256sums` back to
    `SKIP`), an `UNRELEASED` entry in `packaging/debian/changelog`, `X.Y.Z.dev0` in `pyproject.toml`.
    Test builds (`X.Y.Z~devN`) would otherwise be older than the release.
