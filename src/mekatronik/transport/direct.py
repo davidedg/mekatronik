@@ -2,7 +2,8 @@
 keeps the three HID interfaces (no claim, no detach, no configuration change).
 
 On Windows libusb reaches the keyboard only through an interface with the WinUSB driver: interface 1
-(consumer keys) gets it (`mekatronik driver`); the libusb DLL comes from the libusb-package module.
+(consumer keys) gets it (`mekatronik driver`). The libusb DLL is the one next to the programs in the
+Windows package, and the libusb-package module's when run from a source tree.
 
 Each request has its own method, and the rules that keep the firmware from hanging are kept here
 (protocol docs: host-to-device/13, 17):
@@ -33,6 +34,7 @@ its limit, is Busy: once `15` answers again (within RECOVER_S) the whole slot is
 most SLOT_RETRIES times. A timeout or any other failure stops: nothing more is sent.
 """
 import errno
+import pathlib
 import sys
 import time
 
@@ -107,12 +109,25 @@ def find(check_owner=True):
 
 
 def _backend():
-    """The libusb of the libusb-package module when it is installed (Windows), else pyusb's own search."""
+    """The libusb to use: the DLL of the Windows package (it holds the DLL alone, not the module that
+    brings it); else the libusb-package module's when it is installed (Windows, from a source tree);
+    else pyusb's own search (Linux: the system's libusb)."""
+    packaged = bundled_libusb()
+    if packaged:
+        import usb.backend.libusb1
+        return usb.backend.libusb1.get_backend(find_library=lambda name: str(packaged))
     try:
         import libusb_package
     except ImportError:
         return None
     return libusb_package.get_libusb1_backend()
+
+
+def bundled_libusb():
+    """The libusb DLL of the Windows package (PyInstaller: next to Python's own files), or None."""
+    folder = getattr(sys, "_MEIPASS", None)
+    dll = pathlib.Path(folder) / "libusb-1.0.dll" if WINDOWS and folder else None
+    return dll if dll and dll.is_file() else None
 
 
 def port_of(dev):

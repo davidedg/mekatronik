@@ -27,8 +27,14 @@ Run $py @("-m", "pip", "install", "--quiet", "--upgrade", "pip")
 # not editable: the package is built from a copy, with its metadata
 Run $py @("-m", "pip", "install", "--quiet", "--upgrade", "--force-reinstall", "--no-deps", $root)
 Run $py @("-m", "pip", "install", "--quiet", "$root[agent,gui]", "pyinstaller")
-Run $py @("-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", $dist, "--workpath", (Join-Path $work "work"),
-          (Join-Path $recipes "mekatronik.spec"))
+# PyInstaller looks for libraries along the PATH too: with Windows' own folders alone, what other
+# programs of this machine keep there stays out of the package
+$path = $env:PATH
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+try {
+    Run $py @("-m", "PyInstaller", "--noconfirm", "--clean", "--distpath", $dist, "--workpath", (Join-Path $work "work"),
+              (Join-Path $recipes "mekatronik.spec"))
+} finally { $env:PATH = $path }
 $version = & $py -c "import importlib.metadata as m; print(m.version('mekatronik'))"
 Write-Host "built $dist\mekatronik ($version)"
 if ($NoInstaller) { exit 0 }

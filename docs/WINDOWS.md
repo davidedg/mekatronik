@@ -76,6 +76,13 @@ mekatronik driver --restore          Windows' own driver back on every port (qui
 
 The last three ask for administrator rights.
 
+## Third-party software
+
+The Windows package brings along what the Linux packages take from the system: Python, Qt and Qt
+for Python, libusb, PyUSB, tomlkit, PyWinRT, and PyInstaller's bootloader. The folder
+`C:\Program Files\Mekatronik\licenses` holds their licences, and `THIRD-PARTY.txt` there lists them
+with their versions and where their sources are; the About tab opens the folder.
+
 ## Remove
 
 Settings > Apps > Installed apps > Mekatronik > Uninstall. It closes the programs, removes the

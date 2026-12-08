@@ -251,3 +251,17 @@ def test_tooltip_lines():
     assert bd.events_text(parse_events("+leftshift c -leftshift 200ms +rightalt e -rightalt"), {}) == \
         "Shift+C 200ms AltGr+E"
     assert bd.events_text(parse_events(" ".join("abcdefgh" * 5)), {}).endswith("…")
+
+
+def test_about_names_the_third_party_licences(tmp_path, monkeypatch):
+    """Only the Windows package brings other software along: its About tab links their licences."""
+    import sys
+
+    from mekatronik.gui import about_page
+    assert "Third-party" not in about_page.licence_line()
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "mekatronik-gui.exe"))
+    assert about_page.third_party() is None                   # no such folder
+    (tmp_path / "licenses").mkdir()
+    assert about_page.third_party() == tmp_path / "licenses"
+    assert '<a href="file:///' in about_page.licence_line() and "Third-party software</a>" in about_page.licence_line()

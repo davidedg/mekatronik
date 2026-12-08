@@ -1,8 +1,10 @@
 """The About tab: what the program is, where it lives, and the versions for a bug report."""
+import pathlib
 import platform
+import sys
 
 import PySide6
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
@@ -14,6 +16,20 @@ OWNER = "Mekatronik Agent" if WINDOWS else "the service mekatronikd"
 PROJECT = "https://github.com/davidedg/mekatronik"
 PROTOCOL = "https://github.com/davidedg/mekatronik-protocol"
 
+
+def third_party():
+    """The folder with the licences of what the Windows package brings along (Python, Qt, libusb...), or
+    None: elsewhere those come from the system's own packages."""
+    folder = pathlib.Path(sys.executable).parent / "licenses"
+    return folder if getattr(sys, "frozen", False) and folder.is_dir() else None
+
+
+def licence_line():
+    line = "Licence: GPL-2.0-only. Text-to-keys method from ckb-next. Not affiliated with Thermaltake."
+    folder = third_party()
+    if folder:
+        line += f' <a href="{QUrl.fromLocalFile(str(folder)).toString()}">Third-party software</a>.'
+    return line
 
 
 
@@ -35,7 +51,7 @@ class AboutPage(QWidget):
                      "G-Unit keyboard.",
                      f'<a href="{PROJECT}">Project page</a> · <a href="{PROTOCOL}">Protocol documentation</a> · '
                      f'<a href="{PROJECT}/issues">Report a problem</a>',
-                     "Licence: GPL-2.0-only. Text-to-keys method from ckb-next. Not affiliated with Thermaltake."):
+                     licence_line()):
             label = QLabel(text)
             label.setAlignment(Qt.AlignmentFlag.AlignCenter)
             label.setWordWrap(True)

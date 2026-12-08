@@ -49,6 +49,7 @@ SetupLogging=yes
 [InstallDelete]
 ; an update leaves nothing of the previous version's libraries behind
 Type: filesandordirs; Name: "{app}\_internal"
+Type: filesandordirs; Name: "{app}\licenses"
 
 [Files]
 Source: "{#Dist}\mekatronik\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
